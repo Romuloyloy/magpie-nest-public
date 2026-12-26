@@ -78,9 +78,8 @@ Original incident analysis uses the configured model. Workbench uses the selecte
 Copy the HTTPS clone URL from the private repository's **Code** menu. With Git authenticated, replace the placeholder below and enter the checkout. Already have the project? Start in its root and skip cloning.
 
 ```sh
-git clone "<HTTPS clone URL>" yellow-magpie-nest
+git clone https://github.com/Romuloyloy/magpie-nest-public.git yellow-magpie-nest
 cd yellow-magpie-nest
-git switch v3/model-registry
 ```
 
 Use Python 3.11+ and a running Docker Linux engine with Compose v2.30+. Node 24 is only needed for client development outside Docker. The GPU path requires NVIDIA passthrough. For a first walkthrough without weights, set `MODEL_PROVIDER=fake` in a new `.env` file and run `python scripts/stack.py cpu up -d --build --wait`. Skip the GPU commands and model downloads and go directly to the dashboard. Remove the fake setting before switching to real inference.
