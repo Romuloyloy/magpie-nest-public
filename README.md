@@ -75,7 +75,7 @@ Original incident analysis uses the configured model. Workbench uses the selecte
 
 ## Run the local demo
 
-Copy the HTTPS clone URL from the private repository's **Code** menu. With Git authenticated, replace the placeholder below and enter the checkout. Already have the project? Start in its root and skip cloning.
+Clone the public repository and enter the checkout. Already have the project? Start in its root and skip cloning.
 
 ```sh
 git clone https://github.com/Romuloyloy/magpie-nest-public.git yellow-magpie-nest
