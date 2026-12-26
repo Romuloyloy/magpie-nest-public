@@ -1,0 +1,61 @@
+name: yellow-magpie-nest
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    command: ["postgres", "-c", "listen_addresses="]
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+    network_mode: none
+    volumes:
+      - records:/var/lib/postgresql/data
+      - socket:/var/run/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  ollama:
+    image: ollama/ollama@sha256:668c3d617fb5909328accbb74eb435e2fde5573a6b8227636c6d90fa0abf52b5
+    environment:
+      OLLAMA_NO_CLOUD: "1"
+      OLLAMA_CONTEXT_LENGTH: ${MODEL_CONTEXT:-4096}
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_KEEP_ALIVE: 30s
+    volumes:
+      - weights:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  app:
+    build: .
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8040/api/v1/catalog', timeout=2)"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+    ports:
+      - "${LOOPBACK:?Use scripts/stack.py}:8040:8040"
+    environment:
+      MODEL_TAG: ${MODEL_TAG:-qwen3:8b-q4_K_M}
+      MODEL_PROVIDER: ${MODEL_PROVIDER:-ollama}
+      MODEL_CONTEXT: ${MODEL_CONTEXT:-4096}
+      RETRIEVAL_TOP_K: ${RETRIEVAL_TOP_K:-3}
+      OLLAMA_URL: http://ollama:11434
+      PGUSER: postgres
+      PGHOST: /var/run/postgresql
+    volumes:
+      - socket:/var/run/postgresql:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+volumes:
+  weights:
+    name: yellow-magpie-weights
+    external: true
+  records:
+  socket:

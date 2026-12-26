@@ -1,0 +1,123 @@
+.nest-flow,
+.nest-flow .nf-side,
+.nest-flow .nf-grid {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.nest-flow .nf-grid {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: start;
+}
+.nest-flow section,
+.nest-flow .nf-intro {
+  padding: clamp(16px, 2.4vw, 28px);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.nest-flow .nf-intro {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  background: #242529;
+  border-color: transparent;
+  color: white;
+}
+.nest-flow h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 1.18rem;
+  line-height: 1.35;
+  color: inherit;
+}
+.nest-flow svg {
+  color: var(--accent);
+}
+.nest-flow .nf-intro svg {
+  color: var(--gold);
+  margin-top: 3px;
+}
+.nest-flow h3 {
+  font-size: 1rem;
+}
+.nest-flow p {
+  margin-top: 8px;
+  color: var(--muted);
+}
+.nest-flow ol {
+  margin: 24px 0 0;
+  padding-left: 14px;
+  counter-reset: stage;
+}
+.nest-flow li {
+  counter-increment: stage;
+  padding: 3px 0 24px 28px;
+  border-left-color: var(--line);
+}
+.nest-flow li:last-child {
+  padding-bottom: 0;
+}
+.nest-flow li p {
+  margin-top: 3px;
+}
+.nest-flow .nf-intro p {
+  color: #dedfe1;
+  max-width: 90ch;
+}
+.nest-flow .nf-key {
+  background: var(--selected);
+}
+.nest-flow b {
+  color: var(--ink);
+}
+.nest-flow details {
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+}
+.nest-flow summary {
+  padding: 14px 0 6px;
+  cursor: pointer;
+  color: var(--green);
+  font-weight: 650;
+}
+.nest-flow .nf-command {
+  display: block;
+  padding: 12px;
+  background: var(--inset);
+  margin-top: 12px;
+  border-radius: 8px;
+}
+@media (max-width: 800px) {
+  .nest-flow .nf-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.nest-flow li:last-child {
+  border-left-color: transparent;
+}
+.nest-flow li::before {
+  content: counter(stage);
+  display: grid;
+  place-items: center;
+  top: 0;
+  left: -15px;
+  width: 29px;
+  height: 29px;
+  background: var(--selected);
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.nest-flow .nf-intro b {
+  color: white;
+}
+.nest-flow .nf-command {
+  font-size: 14px;
+}

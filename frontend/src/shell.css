@@ -1,0 +1,94 @@
+/* Shared chrome and comparison fields */
+.masthead {
+  background: var(--surface);
+  color: var(--ink);
+  border-bottom: 1px solid var(--line);
+}
+.masthead .top {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  gap: clamp(12px, 2.4vw, 38px);
+  align-items: center;
+}
+.masthead .brand { gap: 9px; font-size: 18px; font-weight: 760; letter-spacing: -.045em; }
+.masthead nav { justify-self: center; gap: clamp(10px, 1.9vw, 32px); }
+.masthead nav a {
+  color: var(--muted);
+  min-height: 74px;
+  font-size: 14px;
+  font-weight: 600;
+  gap: 8px;
+  white-space: nowrap;
+}
+.masthead nav a:is(:hover,[aria-current]) {
+  color: var(--ink);
+  border-bottom: 3px solid var(--gold);
+}
+.masthead nav svg { color: currentColor; width: 17px; }
+.masthead .model {
+  color: var(--muted);
+  display: flex;
+  gap: 7px;
+  font: 550 12px system-ui,sans-serif;
+}
+.local-dot { width: 7px; height: 7px; background: var(--green); border-radius: 50%; }
+.masthead .theme-switch {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+.masthead .theme-switch:hover { border-color: var(--muted); }
+.masthead :focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+.dashboard .heading { padding-block: clamp(22px,3vw,40px); gap: 12px; }
+.dashboard .heading .eyebrow {
+  display: flex; align-items:center; gap:8px; font-size:11px; letter-spacing:.13em;
+}
+.dashboard .heading .eyebrow::before {
+  content:"";width:19px;height:4px;border-radius:2px;background:var(--gold);
+}
+.dashboard h1 { font-weight: 680; letter-spacing: -.05em; margin-top: 7px; }
+.dashboard .heading h1:focus { outline: none; }
+.dashboard .result-case { padding-top: 24px; border-top: 1px solid var(--line); }
+.dashboard .output-fields { display: grid; gap: 10px; }
+.output-fields dl { margin: 0; padding: 0 14px; border-radius: 10px; background: var(--canvas); border: 1px solid var(--line); }
+.output-fields dl > div { display: grid; grid-template-columns: minmax(80px, 32%) 1fr; gap: 10px; padding-block: 10px; }
+.output-fields dl > div + div { border-top: 1px solid var(--line); }
+.output-fields dt { font-size: 13px; color: var(--muted); text-transform: capitalize; }
+.output-fields dd { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
+.output-fields dd small { font-weight: 500; color: var(--muted); }
+.output-fields summary { font-size: 13px; }
+.dashboard .studio :is(pre,code) { tab-size: 2; line-height: 1.65; }
+@media (max-width: 940px) {
+  .masthead .top { grid-template-columns: 1fr auto auto; padding-top: 10px; gap: 6px 16px; }
+  .masthead nav { grid-column: 1/-1; grid-row: 2; width:100%; justify-content: center; gap: 32px; }
+  .masthead nav a { min-height: 48px; }
+}
+@media (max-width: 580px) {
+  .masthead .top { grid-template-columns: 1fr auto; }
+  .masthead .model {display:none}
+  .masthead nav {justify-content: space-between; gap: 4px;}
+  .masthead nav a {font-size:clamp(11px,3.35vw,14px);padding-inline:0;}
+  .masthead nav svg {display:none}
+  .dashboard .heading { flex-wrap: wrap; }
+  .dashboard h1 {font-size:clamp(21px,5.9vw,30px);}
+  .dashboard .heading button {padding-inline:10px;}
+}
+
+.dashboard .setup select { text-overflow: ellipsis; }
+.dashboard .setup .reroll { border-style: dashed; }
+.dashboard .setup fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 154px), 1fr));
+  column-gap: 7px;
+}
+.dashboard .setup fieldset label { padding: 10px; line-height: 1.35; }
+.dashboard .setup fieldset small { margin-top: 3px; }
+.dashboard .setup fieldset legend { margin-bottom: 2px; }
+.dashboard .setup [role="status"]:has(strong) {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}

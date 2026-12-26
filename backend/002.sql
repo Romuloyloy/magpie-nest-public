@@ -1,0 +1,4 @@
+ALTER TABLE incidents ADD COLUMN IF NOT EXISTS title text NOT NULL DEFAULT '';
+CREATE TABLE IF NOT EXISTS experiments (
+ id text PRIMARY KEY, snapshot jsonb NOT NULL, sequence bigint GENERATED ALWAYS AS IDENTITY
+);

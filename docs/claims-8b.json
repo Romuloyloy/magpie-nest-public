@@ -1,0 +1,377 @@
+[
+  {
+    "id": "I05f0f87e21a2bd0a",
+    "predicted": [
+      "high",
+      "checkout"
+    ],
+    "error": null,
+    "abstained": false,
+    "classification_sources": [
+      "O05f0f87e21a2bd0a3"
+    ],
+    "diagnosis": {
+      "text": "Card verification policy update caused a version mismatch, leading to card payment denials while gift balances are still accepted.",
+      "citations": [
+        "O05f0f87e21a2bd0a0",
+        "O05f0f87e21a2bd0a2",
+        "O05f0f87e21a2bd0a3"
+      ]
+    },
+    "recommendation": {
+      "text": "Compare policy versions across verification stages.",
+      "citations": [
+        "R04"
+      ]
+    },
+    "seed": 2403,
+    "scenario": "checkout"
+  },
+  {
+    "id": "I6ebbcaf7b21d25aa",
+    "predicted": [
+      null,
+      null
+    ],
+    "error": "invalid_model_output",
+    "abstained": false,
+    "classification_sources": null,
+    "diagnosis": null,
+    "recommendation": null,
+    "seed": 2503,
+    "scenario": "search"
+  },
+  {
+    "id": "I325d7e68e22fa813",
+    "predicted": [
+      "medium",
+      "media"
+    ],
+    "error": null,
+    "abstained": false,
+    "classification_sources": [
+      "O325d7e68e22fa8133"
+    ],
+    "diagnosis": {
+      "text": "Premature cache expiry due to an edge cache policy change causing repeated origin reads for thumbnails.",
+      "citations": [
+        "O325d7e68e22fa8130",
+        "O325d7e68e22fa8132",
+        "O325d7e68e22fa8133"
+      ]
+    },
+    "recommendation": {
+      "text": "Check object lifetime against the prior cache policy.",
+      "citations": [
+        "R15"
+      ]
+    },
+    "seed": 2604,
+    "scenario": "media"
+  },
+  {
+    "id": "Id8a9c5b537db0a82",
+    "predicted": [
+      "medium",
+      "dispatch"
+    ],
+    "error": null,
+    "abstained": false,
+    "classification_sources": [
+      "Od8a9c5b537db0a823"
+    ],
+    "diagnosis": {
+      "text": "Delivery retries and downstream rate limit responses indicate throttling, leading to degraded performance with notifications arriving several minutes late.",
+      "citations": [
+        "Od8a9c5b537db0a822",
+        "Od8a9c5b537db0a823"
+      ]
+    },
+    "recommendation": {
+      "text": "Check rate limits against recent delivery volume.",
+      "citations": [
+        "R17"
+      ]
+    },
+    "seed": 2701,
+    "scenario": "dispatch"
+  },
+  {
+    "id": "If2cd222e5aa591cb",
+    "predicted": [
+      "low",
+      "ledger"
+    ],
+    "error": null,
+    "abstained": false,
+    "classification_sources": [
+      "Of2cd222e5aa591cb3"
+    ],
+    "diagnosis": {
+      "text": "A checksum audit succeeding on retry after a snapshot expired suggests snapshot expiry. Review snapshot lifetime and audit duration.",
+      "citations": [
+        "Of2cd222e5aa591cb2",
+        "Of2cd222e5aa591cb3"
+      ]
+    },
+    "recommendation": {
+      "text": "Review snapshot lifetime and audit duration.",
+      "citations": [
+        "R24"
+      ]
+    },
+    "seed": 2803,
+    "scenario": "ledger"
+  },
+  {
+    "id": "Iee544061c6250b97",
+    "predicted": [
+      null,
+      null
+    ],
+    "error": "invalid_model_output",
+    "abstained": false,
+    "classification_sources": null,
+    "diagnosis": null,
+    "recommendation": null,
+    "seed": 2903,
+    "scenario": "identity"
+  },
+  {
+    "id": "Ib7dc1a42071994d4",
+    "predicted": [
+      "unknown",
+      "unknown"
+    ],
+    "error": null,
+    "abstained": true,
+    "classification_sources": [],
+    "diagnosis": null,
+    "recommendation": null,
+    "seed": 3003,
+    "scenario": "archive"
+  },
+  {
+    "id": "I60d9d053b15f7652",
+    "predicted": [
+      "unknown",
+      "unknown"
+    ],
+    "error": null,
+    "abstained": true,
+    "classification_sources": [],
+    "diagnosis": null,
+    "recommendation": null,
+    "seed": 3102,
+    "scenario": "telemetry"
+  },
+  {
+    "id": "I2281c5ea7fbff0bc",
+    "predicted": [
+      "medium",
+      "checkout"
+    ],
+    "error": null,
+    "abstained": false,
+    "classification_sources": [
+      "O2281c5ea7fbff0bc2",
+      "O2281c5ea7fbff0bc3"
+    ],
+    "diagnosis": {
+      "text": "Receipt renderer reverted to plain template due to font loading failure in the new receipt layout.",
+      "citations": [
+        "O2281c5ea7fbff0bc2",
+        "O2281c5ea7fbff0bc3"
+      ]
+    },
+    "recommendation": {
+      "text": "Inspect the font manifest for the new layout.",
+      "citations": [
+        "R05"
+      ]
+    },
+    "seed": 3204,
+    "scenario": "checkout"
+  },
+  {
+    "id": "I2bf1b7f71aeb2726",
+    "predicted": [
+      "medium",
+      "search"
+    ],
+    "error": null,
+    "abstained": false,
+    "classification_sources": [
+      "O2bf1b7f71aeb27263"
+    ],
+    "diagnosis": {
+      "text": "Index lag caused by constrained storage, leading to degraded performance with slow refresh workers and delayed new listings.",
+      "citations": [
+        "O2bf1b7f71aeb27261",
+        "O2bf1b7f71aeb27262",
+        "O2bf1b7f71aeb27263"
+      ]
+    },
+    "recommendation": {
+      "text": "Review disk reads during refresh.",
+      "citations": [
+        "R06"
+      ]
+    },
+    "seed": 3300,
+    "scenario": "search"
+  },
+  {
+    "id": "I904a1279a94c61b5",
+    "predicted": [
+      "high",
+      "media"
+    ],
+    "error": null,
+    "abstained": false,
+    "classification_sources": [
+      "O904a1279a94c61b53"
+    ],
+    "diagnosis": {
+      "text": "Replication gap causing major partial loss of assets in the new location while originals remain readable.",
+      "citations": [
+        "O904a1279a94c61b52",
+        "O904a1279a94c61b53"
+      ]
+    },
+    "recommendation": {
+      "text": "Compare replica manifests with original inventory.",
+      "citations": [
+        "R12"
+      ]
+    },
+    "seed": 3401,
+    "scenario": "media"
+  },
+  {
+    "id": "Ieef3875cef09f93b",
+    "predicted": [
+      "high",
+      "dispatch"
+    ],
+    "error": null,
+    "abstained": false,
+    "classification_sources": [
+      "Oeef3875cef09f93b3"
+    ],
+    "diagnosis": {
+      "text": "Regional relay subscription loss caused unassigned topics and partial notification failure.",
+      "citations": [
+        "Oeef3875cef09f93b0",
+        "Oeef3875cef09f93b1",
+        "Oeef3875cef09f93b2",
+        "Oeef3875cef09f93b3"
+      ]
+    },
+    "recommendation": {
+      "text": "Check topic ownership for the affected relay group.",
+      "citations": [
+        "R19"
+      ]
+    },
+    "seed": 3503,
+    "scenario": "dispatch"
+  },
+  {
+    "id": "I9546a7a8d23d9c21",
+    "predicted": [
+      "medium",
+      "ledger"
+    ],
+    "error": null,
+    "abstained": false,
+    "classification_sources": [
+      "O9546a7a8d23d9c213"
+    ],
+    "diagnosis": {
+      "text": "Memory pressure during reconciliation caused repeated spill to temporary storage, leading to degraded performance.",
+      "citations": [
+        "O9546a7a8d23d9c212",
+        "O9546a7a8d23d9c211"
+      ]
+    },
+    "recommendation": {
+      "text": "Review batch memory relative to input size.",
+      "citations": [
+        "R25"
+      ]
+    },
+    "seed": 3604,
+    "scenario": "ledger"
+  },
+  {
+    "id": "I0ff8db6932d875b8",
+    "predicted": [
+      "medium",
+      "identity"
+    ],
+    "error": null,
+    "abstained": false,
+    "classification_sources": [
+      "O0ff8db6932d875b83"
+    ],
+    "diagnosis": {
+      "text": "Directory index rebuild causing degraded performance due to directory lookup scanning all records.",
+      "citations": [
+        "O0ff8db6932d875b80",
+        "O0ff8db6932d875b82",
+        "O0ff8db6932d875b83"
+      ]
+    },
+    "recommendation": {
+      "text": "Review index rebuild progress and scan duration.",
+      "citations": [
+        "R30"
+      ]
+    },
+    "seed": 3704,
+    "scenario": "identity"
+  },
+  {
+    "id": "Ia41cb2f12d78df35",
+    "predicted": [
+      "critical",
+      "archive"
+    ],
+    "error": null,
+    "abstained": false,
+    "classification_sources": [
+      "Oa41cb2f12d78df353"
+    ],
+    "diagnosis": {
+      "text": "Storage exhaustion on the archive volume caused the full outage, with all backup writes failing due to no remaining space.",
+      "citations": [
+        "Oa41cb2f12d78df351",
+        "Oa41cb2f12d78df352",
+        "Oa41cb2f12d78df353"
+      ]
+    },
+    "recommendation": {
+      "text": "Check free space on the archive volume.",
+      "citations": [
+        "R31"
+      ]
+    },
+    "seed": 3800,
+    "scenario": "archive"
+  },
+  {
+    "id": "I3181e9e8890de23a",
+    "predicted": [
+      "unknown",
+      "unknown"
+    ],
+    "error": null,
+    "abstained": true,
+    "classification_sources": [],
+    "diagnosis": null,
+    "recommendation": null,
+    "seed": 3904,
+    "scenario": "telemetry"
+  }
+]

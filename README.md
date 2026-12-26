@@ -1,0 +1,125 @@
+# Yellow Magpie Nest
+
+Compare local models on synthetic IT incidents, structured data extraction and grounded document Q&A. In the IT workflow, review incidents on your own machine. Generate a ticket with a timeline, metric and log, inspect an Ollama diagnosis alongside versioned runbook excerpts, then mark the report reviewed. When evidence is missing or contradictory, the service explains why it abstained. Nothing in a report executes commands.
+
+## Explore the workspace
+
+- **Workbench** starts comparisons and holds locally saved runs. Switching pages keeps your current setup until you reload.
+- **Library** lets you filter 52 built-in examples and inspect inputs, answer keys and available IT guides. Switch to **Models** to check installed tags, quantization, sources and licenses. Browsing never starts inference.
+- **Pipeline & Project** explains retrieval, prompts, validation and grading. Expand the setup and development notes for deployment and testing details.
+
+The original IT screens remain under the footer links [Saved incidents](http://localhost:8040/#incidents) and [Frozen evaluation](http://localhost:8040/#evaluation). The archive is separate from Workbench history.
+
+## Try a matched comparison
+
+In **Workbench**, pick a **Benchmark category** and choose **1, 3 or 5** distinct cases. Start with one case and one installed model. Review the input and click **Start run**. Compare the expected fields with each model's actual output. Expand **Request payload** to see what a local model received.
+
+- **Structured data extraction** has six dispatch notes. Try **Revised order**. The correction supersedes the original quantity and urgency. All three fields must match, including null for missing information.
+- **Grounded document Q&A** has six questions with two short documents each. Try **Return window** for an exact phrase and citation, or **Delivery schedule** where neither source gives the answer. Abstention requires two nulls. Exact matching can reject a reasonable paraphrase.
+- **IT incident triage** has 40 cases and keeps its own prompt and runbook options. The **Frozen evaluation** archive remains a frozen IT benchmark.
+
+Extraction and Q&A supply fixed text directly to every model. Neither uses retrieval. Their prompts are versioned and the app grades saved answers with deterministic rules. A valid but incorrect answer fails. An invalid response has no accepted answer. The success percentage counts passes over all planned trials, including invalid or unfinished trials.
+
+### Try your own synthetic example
+
+Choose extraction or document Q&A and tick **Custom case**. This runs one shared input across selected models. Turn it off to return to the 1/3/5 case picker. Random draws only use built-in examples.
+
+- For extraction, enter a single-line order for clips, bolts or washers. Optionally grade the item, quantity (1 to 99 or unknown) and urgency (yes, no or unknown).
+- For Q&A, enter two short documents and one question. Choose an exact answer phrase and its source, expect an abstention, or leave grading off. Expected abstention requires both answer and citation to be null.
+- With grading off, accepted outputs show **Ungraded** and success shows **No score**. Coverage counts planned trials with an answer key. Invalid responses and timeouts remain separate.
+
+Use fictional text only. Starting saves your input, optional answer key, requests and results in the local database. Copy setup restores the editor. A rerun creates another saved copy. To remove a saved copy, open **Rename or delete run** and confirm deletion. The app never adds custom cases to the built-in catalog.
+
+### Try IT incident triage
+ Select cases manually or draw a random set. Review the previews and reroll before starting. For a first example, select the checkout story about a flash sale. Read the four observations and expand **Runbook library**. A runbook is a versioned troubleshooting guide written for a fictional service. The library shows what is available. The report inspector shows the sections actually supplied and which ones the answer cites.
+
+In **Prompt version**, keep **triage-v2** for the original instructions or select **triage-v3** to make the recommendation requirement explicit across the run. [See the development experiment](docs/PROMPTS.md). Incidents and the frozen benchmark keep v2.
+
+Select **Qwen3 4B** and **Qwen3 8B** under **Local models**, or try the experimental Qwen3.5 4B and Ministral 3 8B. Under **Runbook access**, tick **With runbooks**, **Without runbooks** or both. Two models and both modes make four trials per case. For five incidents, one model with both modes makes ten trials. The 12-trial cap blocks larger combinations without dropping cases. Each model sees the same observations, one request at a time. Without runbooks, the model gets no guide and its proposed check is diagnostic only.
+
+Start the run. A full pool and failed orders point to pool exhaustion. Look for critical impact on checkout and a suggestion to check active connections. Compare that expectation with each answer. **Pass** checks only the service, severity and decision to answer or abstain. Read the diagnosis and evidence yourself. The system can pass by abstaining before any model call. The Ollama column counts accepted model answers. Guard and Fake count decisions made without inference.
+
+Each launch saves a separate snapshot. Clone a setup to change it. Use fictional titles only. Deleting one run removes its saved trials. Deleting one original incident removes its associated reports and reviews. Neither changes the other collection. Stop requests take effect between trials. **Frozen evaluation** shows the frozen archive. Selected cases are exploratory, even when they reuse held-out examples. **Success** is system passes divided by planned trials with an answer key for that model and runbook mode. A pending, cancelled, timed-out or invalid trial does not earn a pass. Guard and fake decisions can pass without inference. This percentage does not measure diagnosis quality. See [workbench contracts and verification](docs/V2.md).
+
+## What are we testing?
+
+Can a local language model read a fictional service problem, explain its impact and suggest a check that the evidence supports? **An incident is a case file.** It can describe a total outage, a slowdown, a harmless advisory or conflicting signals. No real incident is created when you click **Generate & analyze**.
+
+Docker runs the web app and API, PostgreSQL with pgvector, and Ollama on your computer. The eight services in the scenario menu exist only in synthetic records. There are no monitored virtual machines, live traffic, failed servers or connections to production systems. The model has no shell or repair tools.
+
+```text
+Scenario + seed  →  event + metric + log + ticket
+                              ↓
+                Local runbook search by shared words
+                              ↓
+                Evidence check → abstain if insufficient
+                              ↓
+                Qwen3 report → validation → human review
+```
+
+**Try checkout with seed 0** or another unused multiple of five. A flash sale drives up reservations (event). All connection slots are in use (100% metric). The app cannot get a connection (log), and no orders go through (ticket). That suggests a critical checkout outage and possible connection pool exhaustion. Open the numbered references to check the interpretation. Runbook R01 suggests checking active connections. Marking a report reviewed saves only that status.
+
+**Scenario** selects a fictional service. Checkout handles orders, search finds products, media processes images, dispatch sends notifications, ledger records transactions, identity manages access, archive handles backups and telemetry collects monitoring signals. **Seed** is a repeatable input number. Its remainder after division by five selects a story. Seeds 0 and 5 use the same story with different timestamps. Some measurements also vary. An identical scenario and seed regenerate the same incident ID, so open the saved case or use a fresh seed.
+
+**Try telemetry** to see a deliberate abstention. There is no telemetry runbook. The application skips inference when it finds no usable guidance or detects an explicitly conflicting ticket. Otherwise it supplies observations and up to three matching sections to Qwen3 through Ollama. Search uses hashed words and cosine similarity in pgvector, without a neural embedding model. Fake mode substitutes deterministic rules for inference.
+
+**How to read the results.** The app checks report structure and citation IDs and copies the recommended check from the selected runbook. Those checks cannot prove a diagnosis. Compare the original ticket and timeline with the report. The Frozen evaluation archive shows saved comparisons, including tests without runbooks. Each case offers just one candidate service. Accuracy measures whether service and severity both matched the expected labels. It does not measure explanation quality or establish performance on live infrastructure. See [the evidence audit](docs/RESULTS.md).
+
+### Inspect the data
+
+In **Saved incidents**, open **Browse all 40 incident templates** to filter the generator’s [source rows](fixtures/templates.psv). Browsing never runs inference. Saved incidents are concrete instances with a seed and timeline. Expected answers live separately in the evaluation fixtures.
+
+Open a saved incident and expand **Inspect evidence, model input and output**. Each new Ollama report includes the exact request JSON, all runbook sections retained for the prompt and the validated model fields before the app extracts the final check. The app stores no raw transport response or provider errors. Historical reports retain only their original snapshots. Guards and fake runs have no model payload.
+
+Original incident analysis uses the configured model. Workbench uses the selected local registry profiles. Evaluation shows saved sequential trials, including comparisons on the same held-out split. See [reproduction commands](docs/EVALUATION.md).
+
+## Run the local demo
+
+Copy the HTTPS clone URL from the private repository's **Code** menu. With Git authenticated, replace the placeholder below and enter the checkout. Already have the project? Start in its root and skip cloning.
+
+```sh
+git clone "<HTTPS clone URL>" yellow-magpie-nest
+cd yellow-magpie-nest
+git switch v3/model-registry
+```
+
+Use Python 3.11+ and a running Docker Linux engine with Compose v2.30+. Node 24 is only needed for client development outside Docker. The GPU path requires NVIDIA passthrough. For a first walkthrough without weights, set `MODEL_PROVIDER=fake` in a new `.env` file and run `python scripts/stack.py cpu up -d --build --wait`. Skip the GPU commands and model downloads and go directly to the dashboard. Remove the fake setting before switching to real inference.
+
+For the GPU path, use the following commands. The launcher publishes one loopback port. Keep it private. This single-reviewer demo has no login system.
+
+```sh
+python scripts/stack.py gpu up -d --build --wait
+python scripts/stack.py gpu exec ollama ollama list
+```
+
+The launcher creates or reuses the external volume `yellow-magpie-weights`. Download only the tags you need. Qwen3 8B is the original default. Startup, selection and run requests never pull weights.
+
+```sh
+python scripts/stack.py gpu exec ollama ollama pull qwen3:8b-q4_K_M
+python scripts/stack.py gpu exec ollama ollama pull qwen3:4b-q4_K_M
+python scripts/stack.py gpu exec ollama ollama pull qwen3.5:4b-q4_K_M
+python scripts/stack.py gpu exec ollama ollama pull ministral-3:8b-instruct-2512-q4_K_M
+```
+
+Refresh the dashboard after pulling. **Missing** means the exact tag was absent. **Unknown** means local availability could not be confirmed. Both block launch. **Installed** verifies the local tag, not its accuracy or speed. See [V3 registry and hardware checks](docs/V3.md).
+
+Open [the dashboard](http://localhost:8040). For the original flow, open **Saved incidents**, choose **checkout**, use a fresh multiple of five as the seed and click **Generate & analyze**. Follow a numbered citation, compare the symptom with the recommendation and mark reviewed. Try **telemetry** for a missing-runbook abstention. Retry after a dependency error to keep the same incident. Existing IDs return a conflict.
+
+For CPU-only use, replace `gpu` with `cpu` throughout. To change the original incident model, set `MODEL_TAG` in that ignored file and repeat startup. Only use locally available tags. The default 8B profile runs at 4096 context with one request at a time. Initial startup may be slow. After image and weight downloads, ordinary use needs no external API.
+
+Stop with `python scripts/stack.py gpu stop`. Resume with `python scripts/stack.py gpu up -d --wait`. Reports and model files persist. Never share the weights volume with another running Ollama process.
+
+## Developer checks
+
+Use a clean Python environment with `python -m pip install -r requirements.txt`. Run `ruff check backend benchmarks scripts tests` and `python -m pytest -q`. Database tests skip unless using a disposable database. In `frontend`, run `npm ci --ignore-scripts --no-audit --no-fund`, `npm run lint`, `npm test` and `npm run build`. CI also exercises the production image with disposable pgvector. Use `python scripts/check_project.py` on staged changes.
+
+To make an import file, run `python -c "import json,pathlib; from backend.data import generate; pathlib.Path('example.json').write_text(json.dumps(generate('media', 7001)))"` and select it in the dashboard. Only canonical synthetic records are accepted. Never import operational or personal logs.
+
+## Evidence and limits
+
+- [Results](docs/RESULTS.md) records bounded local comparisons and failure analysis. [Evaluation](docs/EVALUATION.md) describes the scoring protocol.
+- [Fixtures](fixtures/README.md) explains the 24 development and 16 held-out variants. These have a single candidate service and explicit impact language.
+- [API](docs/SPEC.md), [architecture](docs/ARCHITECTURE.md), [task log](docs/TASKS.md) and [delivery](docs/DELIVERY.md) explain how the pieces fit. Machine-readable OpenAPI is available at `/openapi.json`.
+- [MIT](LICENSE) applies to project code. Review [third-party notices](NOTICE.md) before distribution.
+
+Planning estimates are 16 GB RAM for CPU trials, 32 GB RAM with 8 GB VRAM recommended and 15–30 GB free storage. These are provisional. CPU inference and minimum hardware have not been validated.

@@ -1,0 +1,653 @@
+import { useEffect, useRef, useState } from "react";
+import { ApiError, api, type Catalog, type Profile, timestamp } from "./api";
+import {
+	active,
+	type Entry,
+	armLabel,
+	copySetup,
+	diagnostic,
+	request,
+	type Run,
+	runPath,
+	type Setup,
+	suites,
+	type Trial,
+	type Gold,
+} from "./experiment";
+import { Inspect } from "./Inspect";
+import { Expected, Manage } from "./Records";
+import { Configure, Evidence } from "./Setup";
+import "./studio.css";
+
+function Fields({
+	data,
+	reference,
+}: {
+	data: Record<string, unknown>;
+	reference?: Record<string, unknown> | null;
+}) {
+	return (
+		<div className="output-fields">
+			<dl>
+				{Object.keys(data)
+					.sort()
+					.map((key) => {
+						const differs =
+							reference &&
+							Object.hasOwn(reference, key) &&
+							reference[key] !== data[key];
+						return (
+							<div key={key}>
+								<dt>{key}</dt>
+								<dd>
+									{String(data[key])}
+									{differs && <small>Expected {String(reference[key])}</small>}
+								</dd>
+							</div>
+						);
+					})}
+			</dl>
+			<details>
+				<summary>View JSON</summary>
+				<pre>{JSON.stringify(data, null, 2)}</pre>
+			</details>
+		</div>
+	);
+}
+
+export function Actual({
+	trial,
+	profiles = [],
+}: {
+	trial: Trial;
+	profiles?: Profile[];
+}) {
+	const { incident, arm, status, grade, elapsed_ms, model } = trial;
+	const report =
+		trial.report && !("output" in trial.report) ? trial.report : null;
+	const task = trial.report && "output" in trial.report ? trial.report : null;
+	const d = trial.diagnostic;
+	const mode = trial.report?.inspection?.mode;
+	const t = trial.trace;
+	const options = (
+		(trial.report?.inspection?.payload ?? d?.payload) as
+			| { options?: { num_ctx?: number; num_predict?: number } }
+			| undefined
+	)?.options;
+	const cap = t?.num_predict ?? options?.num_predict;
+	const sections =
+		t?.sections ??
+		(mode === "ollama" && report?.inspection?.payload
+			? report.sources.filter((s) => s.kind === "runbook").map((s) => s.id)
+			: undefined);
+	function cites(ids: string[]) {
+		return ids.map((id) => {
+			const source = report?.sources.find((s) => s.id === id);
+			return source ? (
+				<details key={id}>
+					<summary>Source · {source.reference}</summary>
+					{source.excerpt}
+					<small>{source.revision}</small>
+				</details>
+			) : null;
+		});
+	}
+	return (
+		<section className="panel actual stack">
+			<div className="between">
+				<h3>{armLabel(arm, profiles)}</h3>
+				<strong
+					data-verdict={mode === "guard" ? "guard" : (grade?.verdict ?? status)}
+					className={
+						"badge " +
+						(mode === "guard" || grade?.verdict === "ungraded"
+							? "unknown"
+							: grade?.verdict === "pass"
+								? "low"
+								: grade
+									? "high"
+									: "unknown")
+					}
+				>
+					{mode === "guard"
+						? "Preflight guard"
+						: status === "done"
+							? (grade?.verdict ?? status)
+							: status}
+				</strong>
+			</div>
+			<small>
+				{model} ·{" "}
+				{mode === "guard"
+					? "Guard · no inference"
+					: mode === "fake" || model === "fake"
+						? "Fake · rules only"
+						: mode === "ollama"
+							? "Ollama"
+							: d
+								? {
+										none: "No request attempted",
+										attempted: "Attempted, send unconfirmed",
+										sent: "Sent, response unconfirmed",
+										response: "HTTP response received",
+									}[d.call]
+								: "Call details unavailable"}{" "}
+				{elapsed_ms !== null && ` · ${(elapsed_ms / 1000).toFixed(2)} s`}
+			</small>
+			<small>
+				{trial.report?.inspection?.payload || d?.payload
+					? "Request prompt"
+					: "Prompt setting"}{" "}
+				{trial.prompt_version ?? "triage-v2"}
+			</small>
+			{diagnostic(arm) && (
+				<strong>Diagnostic only · no verified guidance</strong>
+			)}
+			{mode === "guard" ? (
+				<p>
+					Application preflight skipped inference. The grade reflects the guard
+					decision. No model answer was assessed.
+				</p>
+			) : (
+				grade && <p>{grade.reason}</p>
+			)}
+			{t?.done_reason === "length" && (
+				<strong>
+					{cap && t.eval_count === cap
+						? "Generation stopped at the configured output cap."
+						: "Generation stopped for length. The exact limit is unknown."}
+				</strong>
+			)}
+			{status === "invalid" && (
+				<small>Invalid alone does not establish context overflow.</small>
+			)}
+			{task && (
+				<>
+					<h4>Actual output {task.output.answer === null && "(abstained)"}</h4>
+					<Fields data={task.output} reference={trial.expected} />
+					{task.inspection.payload && (
+						<details>
+							<summary>Request payload</summary>
+							<pre>{JSON.stringify(task.inspection.payload, null, 2)}</pre>
+						</details>
+					)}
+				</>
+			)}
+			{(trial.report || status === "invalid" || status === "timeout") && (
+				<small>
+					{"observations" in incident && (
+						<>
+							Runbook sections sent:{" "}
+							{sections
+								? [sections.length, ...sections].join(" / ")
+								: "unknown"}
+							{t?.trimmed ? " (removed before sending: " + t.trimmed + ")" : ""}
+							<br />
+						</>
+					)}
+					Prompt tokens (prompt_eval_count): {t?.prompt_eval_count ?? "unknown"}{" "}
+					· Output tokens (eval_count): {t?.eval_count ?? "unknown"}
+					<br />
+					Context (num_ctx): {t?.num_ctx ?? options?.num_ctx ?? "unknown"} ·
+					Output cap (num_predict): {cap ?? "unknown"} · done_reason:{" "}
+					{t?.done_reason ?? "unknown"}
+				</small>
+			)}
+			{report && (
+				<>
+					<h4>Actual · {report.status}</h4>
+					<p>
+						{report.affected_service} · {report.severity}
+					</p>
+					{cites(report.classification_sources)}
+					{report.reason && <p>{report.reason}</p>}
+					{report.diagnosis && (
+						<>
+							<h4>Diagnosis</h4>
+							<p>{report.diagnosis.text}</p>
+							{cites(report.diagnosis.citations)}
+						</>
+					)}
+					{report.recommendation && (
+						<>
+							<h4>
+								{diagnostic(arm)
+									? "Unverified suggestion"
+									: "Check after validation"}
+							</h4>
+							<p>{report.recommendation.text}</p>
+							{cites(report.recommendation.citations)}
+						</>
+					)}
+				</>
+			)}
+			{!report &&
+				(d ? (
+					<>
+						<strong>
+							{d.stage} / {d.code}
+						</strong>
+						<p>{d.rule}</p>
+						<p>No report accepted. Factual correctness was not assessed.</p>
+						{d.preview != null ? (
+							<>
+								<h4>
+									Untrusted response preview {d.redacted && "(redacted)"}{" "}
+									{d.truncated && "(truncated)"}
+								</h4>
+								<pre>{d.preview}</pre>
+							</>
+						) : (
+							<p>
+								{d.redacted
+									? "Response withheld by the privacy filter."
+									: "No response preview available."}
+							</p>
+						)}
+						{d.payload && (
+							<details>
+								<summary>Request payload</summary>
+								<pre>{JSON.stringify(d.payload, null, 2)}</pre>
+							</details>
+						)}
+					</>
+				) : (
+					(status === "invalid" || status === "timeout") && (
+						<p>
+							Historical trial. Response and failure details were not retained.
+						</p>
+					)
+				))}
+			{report && "observations" in incident && (
+				<Inspect
+					diagnostic={diagnostic(arm)}
+					incident={incident}
+					report={report}
+				/>
+			)}
+		</section>
+	);
+}
+
+function Comparison({ run, catalog }: { run: Run; catalog: Catalog }) {
+	const profiles = [...(run.profiles ?? []), ...catalog.models];
+	const cases = new Map(run.trials.map((t) => [t.incident.id, t]));
+	return (
+		<>
+			<p>
+				Success counts passes over planned trials with an expected output,
+				including unfinished trials. Coverage shows how many have an expected
+				output. This measures rule checks only. System totals include
+				application guards and fake responses. Only accepted model answers count
+				under Ollama.{" "}
+				{run.arms[0]?.endsWith("-direct") ? (
+					"Pass requires an exact match on every expected field. Invalid responses are counted separately from accepted ungraded outputs."
+				) : (
+					<>
+						Pass checks service, severity and whether to abstain. Judge the
+						diagnosis and check yourself. A citation can point to the wrong
+						evidence.
+					</>
+				)}
+			</p>
+			<section
+				className="scroll"
+				// biome-ignore lint/a11y/noNoninteractiveTabindex: arrow keys scroll the wide table.
+				tabIndex={0}
+				aria-label="Scrollable model comparison"
+			>
+				<table>
+					<caption>System results · abstentions can also pass or fail</caption>
+					<thead>
+						<tr>
+							{[
+								"Trial",
+								"Success",
+								"Coverage",
+								"Ungraded",
+								"Total",
+								"Ollama",
+								"Guard",
+								"Fake",
+								"Pass",
+								"Fail",
+								"Invalid",
+								"Timeout",
+								"Cancelled",
+								"Abstained",
+							].map((label) => (
+								<th scope="col" key={label}>
+									{label}
+								</th>
+							))}
+						</tr>
+					</thead>
+					<tbody>
+						{run.arms.map((a) => {
+							const m = run.metrics[a];
+							const eligible = m?.eligible ?? m?.total;
+							return (
+								m && (
+									<tr key={a}>
+										<th scope="row">{armLabel(a, profiles)}</th>
+										<td>
+											{eligible
+												? Math.round((100 * m.pass) / eligible) +
+													"% (" +
+													m.pass +
+													"/" +
+													eligible +
+													")"
+												: "No score"}
+										</td>
+										<td>
+											{eligible}/{m.total}
+										</td>
+										<td>{m.ungraded ?? 0}</td>
+										<td>{m.total}</td>
+										<td>{m.ollama}</td>
+										<td>{m.guard}</td>
+										<td>{m.fake}</td>
+										<td>{m.pass}</td>
+										<td>{m.fail}</td>
+										<td>{m.invalid}</td>
+										<td>{m.timeout}</td>
+										<td>{m.cancelled}</td>
+										<td>{m.abstain}</td>
+									</tr>
+								)
+							);
+						})}
+					</tbody>
+				</table>
+			</section>
+			{[...cases.values()].map(({ incident, expected }) => (
+				<article className="stack result-case" key={incident.id}>
+					{"input" in incident ? (
+						<>
+							<h2>{incident.title}</h2>
+							<h4>Shared input</h4>
+							<pre>{incident.input}</pre>
+							<h4>Expected output</h4>
+							{expected === null ? (
+								<p>Ungraded · No expected output provided.</p>
+							) : (
+								<Fields data={expected} />
+							)}
+						</>
+					) : (
+						<>
+							<h2>
+								{(expected as Gold).scenario} ·{" "}
+								{incident.observations.find((o) => o.kind === "ticket")?.text}
+							</h2>
+							<details>
+								<summary>Shared evidence · {incident.id}</summary>
+								<Evidence incident={incident} />
+							</details>
+							<Expected gold={expected as Gold} />
+						</>
+					)}
+					<div className="answers">
+						{run.trials
+							.filter((t) => t.incident.id === incident.id)
+							.map((t) => (
+								<Actual key={t.arm} trial={t} profiles={profiles} />
+							))}
+					</div>
+				</article>
+			))}
+		</>
+	);
+}
+
+const label = (row: Entry) =>
+	row.title ||
+	(row.cases?.[0]?.id === "custom"
+		? "Custom case / " + row.suite_id
+		: row.suite === "single"
+			? `${row.scenario} · seed ${row.seed}`
+			: row.cases
+				? row.cases.map((c) => c.id).join(", ")
+				: suites[row.suite]);
+export function Workbench({
+	catalog,
+	revision,
+}: {
+	catalog: Catalog;
+	revision: number;
+}) {
+	const { scenario, seed, id } = catalog.case_suites[0].cases[0];
+	const [setup, set] = useState<Setup>({
+		scenario,
+		seed,
+		suite: "custom",
+		suite_id: catalog.case_suites[0].id,
+		cases: [{ id, seed }],
+		models: [catalog.default_model],
+		retrieval: [true],
+		prompt_version: "triage-v2",
+	});
+	const [history, list] = useState<Entry[]>([]);
+	const [run, show] = useState<Run>();
+	const [selected, select] = useState("");
+	const [busy, wait] = useState(true);
+	const [error, warn] = useState("");
+	const [offline, setOffline] = useState(false);
+	const [version, reload] = useState(0);
+	const [writing, lock] = useState(false);
+	const results = useRef<HTMLDivElement>(null);
+	const setupBox = useRef<HTMLDivElement>(null);
+	const running = history.find(active);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: Refresh and record mutations invalidate the saved snapshot.
+	useEffect(() => {
+		if (writing) return;
+		let stale = false;
+		let timer: number;
+		async function load() {
+			try {
+				const { items } = await api<{ items: Entry[] }>("/runs");
+				if (stale) return;
+				const current = items.find((i) => i.id === selected) ?? items[0];
+				const detail = current
+					? await api<Run>(runPath(current.id))
+					: undefined;
+				if (stale) return;
+				setOffline(false);
+				// The selected run may finish between the list and detail requests.
+				const latest = items.map((item) =>
+					detail && item.id === detail.id
+						? { ...item, status: detail.status, done: detail.done }
+						: item,
+				);
+				list(latest);
+				show(detail);
+				if (latest.some(active)) timer = window.setTimeout(load, 2000);
+			} catch {
+				if (!stale) setOffline(true);
+			} finally {
+				if (!stale) wait(false);
+			}
+		}
+		wait(true);
+		void load();
+		return () => {
+			stale = true;
+			clearTimeout(timer);
+		};
+	}, [selected, revision, version, writing]);
+
+	async function post(stop?: Entry) {
+		lock(true);
+		warn("");
+		try {
+			const row = await api<Entry>(
+				stop ? `${runPath(stop.id)}/cancel` : "/runs",
+				"POST",
+				stop ? {} : request(setup),
+			);
+			select(row.id);
+			results.current?.focus();
+		} catch (e) {
+			warn(
+				e instanceof ApiError
+					? e.message
+					: "Request interrupted. Check history before trying again.",
+			);
+		} finally {
+			lock(false);
+		}
+	}
+
+	return (
+		<div className="studio stack">
+			<div ref={setupBox} tabIndex={-1}>
+				<Configure
+					catalog={catalog}
+					setup={setup}
+					set={set}
+					start={() => post()}
+					blocked={
+						offline || busy || writing || !!running || !!(run && active(run))
+					}
+					revision={revision}
+				/>
+			</div>
+			<div ref={results} tabIndex={-1}>
+				{offline && (
+					<p role="alert">
+						Run history unavailable. Refresh to check progress.
+					</p>
+				)}
+				{error && (
+					<p role="alert" className="notice fault">
+						{error}
+					</p>
+				)}
+				<div className="between">
+					<h2>
+						Run history <span className="count">{history.length}</span>
+					</h2>
+					<p role="status">
+						{offline
+							? "Status unknown"
+							: writing
+								? "Sending request…"
+								: busy
+									? "Updating…"
+									: running
+										? `${running.status} · ${running.done} of ${running.total} finished`
+										: "No active run"}
+					</p>
+					{running && (
+						<button
+							className="secondary"
+							type="button"
+							disabled={writing || running.status === "stopping"}
+							onClick={() => post(running)}
+						>
+							Stop {label(running)} after current trial
+						</button>
+					)}
+				</div>
+			</div>
+			{!offline && !history.length && !busy && (
+				<p>
+					No runs yet. Start above to compare the expected answer with each
+					result. Evaluation shows the frozen benchmark.
+				</p>
+			)}
+			{run && (
+				<div className="history">
+					<section className="panel inbox">
+						<h3>Saved runs</h3>
+						<div className="list">
+							{history.map((row) => (
+								<button
+									type="button"
+									key={row.id}
+									disabled={writing}
+									aria-pressed={row.id === run.id}
+									onClick={() => {
+										warn("");
+										select(row.id);
+									}}
+								>
+									<span>
+										{label(row)}
+										<small>
+											{timestamp(row.created_at)} UTC · {row.status} /{" "}
+											{row.prompt_version ?? "triage-v2"}
+										</small>
+										<small>
+											{row.arms
+												.map((a) =>
+													armLabel(a, [
+														...(row.profiles ?? []),
+														...catalog.models,
+													]),
+												)
+												.join(" / ")}
+										</small>
+									</span>
+								</button>
+							))}
+						</div>
+					</section>
+					<div className="stack" key={run.id}>
+						<div className="between">
+							<h2>
+								{label(run)} · {run.status}
+							</h2>
+							<button
+								type="button"
+								className="secondary"
+								onClick={() => {
+									set(copySetup(run));
+									setupBox.current?.focus();
+								}}
+							>
+								Copy setup to new run
+							</button>
+						</div>
+						<small>
+							{run.id} · {run.created_at} ·{" "}
+							{catalog.case_suites.find((s) => s.id === run.suite_id)?.label ??
+								suites[run.suite]}{" "}
+							· {run.done}/{run.total} finished / Prompt setting{" "}
+							{run.prompt_version ?? "triage-v2"}
+						</small>
+						{!active(run) && (
+							<Manage
+								kind="runs"
+								id={run.id}
+								count={run.total}
+								title={run.title}
+								disabled={writing || busy}
+								refresh={async (deleted) => {
+									if (deleted) select("");
+									reload((v) => v + 1);
+								}}
+							/>
+						)}
+						{run.profiles?.length ? (
+							<details>
+								<summary>Saved model profiles</summary>
+								{run.profiles.map((p) => (
+									<p key={p.id}>
+										{p.label} / {p.tag} / {p.quantization}
+										<br />
+										Digest at setup: {p.digest ?? "unavailable"}
+									</p>
+								))}
+							</details>
+						) : (
+							<small>Legacy run. Model profiles were not recorded.</small>
+						)}
+						<Comparison run={run} catalog={catalog} />
+					</div>
+				</div>
+			)}
+		</div>
+	);
+}

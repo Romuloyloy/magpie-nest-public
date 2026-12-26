@@ -1,0 +1,570 @@
+import os
+import pytest
+from fastapi.testclient import TestClient
+from backend import data, analysis, storage
+from backend.app import app, API
+
+pytestmark = pytest.mark.skipif(
+    os.getenv("TEST_DATABASE") != "disposable", reason="Needs isolated test database"
+)
+
+
+@pytest.fixture
+def client(monkeypatch):
+    monkeypatch.setenv("MODEL_PROVIDER", "fake")
+    with TestClient(app, base_url="http://localhost" + API + "/") as c:
+        yield c
+
+
+def test_flow(client):
+    item = data.generate("checkout", 0)
+    key = item["id"]
+    response = client.post("incidents", json={"incident": item})
+    assert response.status_code == 201, response.text
+    report = response.json()["report"]
+    assert report["severity"] == "critical"
+    assert report["recommendation"]["citations"] == ["R01"]
+    assert (
+        client.post("incidents", json={"scenario": "checkout", "seed": 0}).status_code
+        == 409
+    )
+    assert report["model"] == "fake"
+    assert (
+        client.patch("reports/" + report["id"], json={"reviewed": 1}).status_code == 422
+    )
+    changed = dict(item, occurred_at=item["occurred_at"].replace("Z", "+00:00"))
+    assert client.post("incidents", json={"incident": changed}).status_code == 422
+    for _ in range(2):
+        assert client.patch("reports/" + report["id"], json={"reviewed": True}).json()[
+            "reviewed"
+        ]
+    assert client.post(f"incidents/{key}/analyses").status_code == 201
+    assert [
+        r["reviewed"] for r in client.get("incidents/" + key).json()["reports"]
+    ] == [False, True]
+    assert client.get("incidents").json()["items"]
+    assert client.get("incidents/no-such-item").status_code == 404
+    item["observations"][0]["text"] = "Unrecognized input"
+    assert client.post("incidents", json={"incident": item}).status_code == 422
+    assert (
+        client.post(
+            "incidents", json={"scenario": "checkout", "seed": False}
+        ).status_code
+        == 422
+    )
+    result = client.post("incidents", json={"scenario": "telemetry", "seed": 0})
+    assert result.json()["report"]["status"] == "abstained"
+
+
+@pytest.mark.parametrize("status", [502, 503, 504])
+def test_failure(client, monkeypatch, status):
+    def fail(*args):
+        raise analysis.AnalysisError("test_error", status)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(analysis, "analyze", fail)
+        res = client.post("incidents", json={"scenario": "checkout", "seed": status})
+        assert res.status_code == status
+    key = res.json()["incident_id"]
+    assert client.get("incidents/" + key).json()["reports"] == []
+    assert client.post(f"incidents/{key}/analyses").status_code == 201
+
+
+def test_ranking(client):
+    item = data.generate("checkout", 0)
+    assert storage.retrieve(item) == storage.retrieve(item)
+    assert not storage.retrieve(data.generate("telemetry", 0))
+
+
+def test_catalog(client):
+    templates = client.get("catalog").json()["templates"]
+    assert len(templates) == 40
+    for row in templates:
+        assert set(row) == {
+            "scenario",
+            "variant",
+            "event",
+            "metric",
+            "value",
+            "unit",
+            "log",
+            "ticket",
+        }
+        observations = data.generate(row["scenario"], row["variant"])["observations"]
+        assert observations[1]["value"] == row["value"]
+        assert observations[2]["text"] == row["log"]
+
+
+PLAN = dict(scenario="checkout", seed=5, suite="single", arms=["4b", "8b", "control"])
+
+
+def test_workbench(client, monkeypatch):
+    preview = client.get("preview?scenario=checkout&seed=5").json()
+    assert (
+        len(preview["incident"]["observations"]) == 4
+        and preview["library"][0]["revision"]
+    )
+    original = analysis.analyze
+    seen = []
+
+    def observe(incident, chunks, model, rag, prompt_version="triage-v2"):
+        assert prompt_version == "triage-v2"
+        assert incident == preview["incident"] and model == "fake"
+        assert all("cause" not in c for c in chunks)
+        seen.append(chunks)
+        return original(incident, chunks, model, rag)
+
+    monkeypatch.setattr(analysis, "analyze", observe)
+    for arms in [[], ["4b", "4b"], ["external"]]:
+        assert client.post("runs", json=dict(PLAN, arms=arms)).status_code == 422
+    response = client.post("runs", json=PLAN)
+    assert response.status_code == 202
+    key = response.json()["id"]
+    path = "runs/" + key
+    result = client.get(path).json()
+    assert result["prompt_version"] == "triage-v2"
+    assert result["done"] == 3 and result["status"] == "completed"
+    assert seen[0] == seen[1] and seen[0] and not seen[2]
+    assert result["trials"][0]["expected"]["cause"] == "pool exhaustion"
+    assert result["trials"][0]["grade"]["verdict"] == "pass"
+    assert result["metrics"]["4b"]["pass"] == 1
+    assert result["metrics"]["4b"]["fake"] == 1
+    assert result["metrics"]["4b"]["ollama"] == 0
+    assert client.patch(path, json={"title": "Pool test"}).status_code == 200
+    assert client.get("runs").json()["items"][0]["title"] == "Pool test"
+    assert (
+        client.request("DELETE", path, json=dict(confirm=key, count=2)).status_code
+        == 409
+    )
+    assert (
+        client.request("DELETE", path, json=dict(confirm=key, count=3)).status_code
+        == 200
+    )
+    assert client.get(path).status_code == 404
+
+
+def test_between_trial_cancel(client, monkeypatch):
+    from backend import runner, workbench
+
+    actual = runner.execute
+
+    def interrupt(*args):
+        item = workbench.listing()["items"][0]
+        assert item["status"] == "running"
+        workbench.cancel(item["id"])
+        return actual(*args)
+
+    monkeypatch.setattr(runner, "execute", interrupt)
+    key = client.post("runs", json=dict(PLAN, suite="dev")).json()["id"]
+    run = client.get("runs/" + key).json()
+    assert run["status"] == "cancelled" and run["total"] == 9
+    assert [t["status"] for t in run["trials"]] == ["done"] + ["cancelled"] * 8
+
+
+def test_recovery_and_timeout(client, monkeypatch):
+    from backend import workbench
+    from fastapi import BackgroundTasks
+
+    task = BackgroundTasks()
+    run = workbench.start(workbench.Plan(**PLAN), task)
+    try:
+        assert client.post("runs", json=PLAN).status_code == 503
+        conflict = client.post("incidents", json=dict(scenario="media", seed=7321))
+        assert conflict.status_code == 503 and conflict.json()["incident_id"] is None
+        assert (
+            client.get("incidents/" + data.generate("media", 7321)["id"]).status_code
+            == 404
+        )
+        workbench.recover()
+        assert client.get("runs/" + run["id"]).json()["status"] == "failed"
+    finally:
+        workbench.gate.release()
+
+    def timeout(*args, **kwargs):
+        raise analysis.AnalysisError("timeout", 504)
+
+    monkeypatch.setattr(analysis, "analyze", timeout)
+    key = client.post("runs", json=PLAN).json()["id"]
+    result = client.get("runs/" + key).json()
+    assert result["status"] == "failed" and result["metrics"]["4b"]["timeout"] == 1
+    assert result["metrics"]["8b"]["cancelled"] == 1
+
+
+def test_incident_lifecycle(client):
+    key = client.post("incidents", json=dict(scenario="checkout", seed=2510)).json()[
+        "incident"
+    ]["id"]
+    path = "incidents/" + key
+    before = client.get(path).json()
+    assert client.patch(path, json={"title": "Pool trial"}).status_code == 200
+    storage.setup(data.chunks())
+    assert client.get(path).json() == before
+    assert client.get("expected/" + key).json()["severity"] == "critical"
+    assert (
+        client.request("DELETE", path, json=dict(confirm="other", count=1)).status_code
+        == 422
+    )
+    assert (
+        client.request("DELETE", path, json=dict(confirm=key, count=0)).status_code
+        == 409
+    )
+    assert client.get(path).json() == before
+    assert (
+        client.request("DELETE", path, json=dict(confirm=key, count=1)).status_code
+        == 200
+    )
+    assert client.get(path).status_code == 404
+
+
+def test_migrate_populated_v1(client, monkeypatch):
+    """Exercise the actual original schema in an isolated namespace."""
+    from uuid import uuid4
+    from pathlib import Path
+
+    schema = "upgrade" + uuid4().hex
+    with storage.connect() as db:
+        db.execute("CREATE SCHEMA " + schema)
+    with monkeypatch.context() as patch:
+        patch.setenv("PGOPTIONS", "-c search_path=" + schema + ",public")
+        with storage.connect() as db:
+            assert db.execute("SELECT current_schema()").fetchone()[0] == schema
+            db.execute(Path(storage.__file__).with_name("001.sql").read_text())
+            db.execute("INSERT INTO incidents(id,payload) VALUES ('sample','{}')")
+            db.execute(
+                "INSERT INTO reports(id,incident,payload,reviewed) VALUES ('prior','sample','{}',true)"
+            )
+            db.execute("INSERT INTO evaluation VALUES ('fixture',true,'dev','{}')")
+        storage.setup(data.chunks())
+        storage.setup(data.chunks())
+        with storage.connect() as db:
+            assert db.execute("SELECT id,title FROM incidents").fetchall() == [
+                ("sample", "")
+            ]
+            assert db.execute("SELECT id,reviewed FROM reports").fetchall() == [
+                ("prior", True)
+            ]
+            assert db.execute("SELECT model FROM evaluation").fetchall() == [
+                ("fixture",)
+            ]
+            assert db.execute("SELECT count(*) FROM experiments").fetchone() == (0,)
+
+
+def test_guard_pass_is_not_a_model_answer(client):
+    key = client.post(
+        "runs", json=dict(PLAN, scenario="telemetry", arms=["4b", "8b"])
+    ).json()["id"]
+    for m in client.get("runs/" + key).json()["metrics"].values():
+        assert m["pass"] == m["abstain"] == m["guard"] == 1
+        assert m["fake"] == m["ollama"] == 0
+
+
+def test_prompt_version_round_trip(client, monkeypatch):
+    import json
+    from unittest.mock import MagicMock
+
+    assert (
+        client.post("runs", json=dict(PLAN, prompt_version="custom")).status_code == 422
+    )
+    from backend import registry
+
+    installed = [dict(m, status="installed") for m in registry.catalog(True)]
+    monkeypatch.setattr(registry, "catalog", lambda fake: installed)
+    monkeypatch.setenv("MODEL_PROVIDER", "ollama")
+    http = MagicMock()
+    monkeypatch.setattr(analysis, "HTTPConnection", http)
+    response = http.return_value.getresponse.return_value
+    response.status = 200
+    # Deliberately incomplete assessment lets us compare the exact diagnostic payload.
+    response.read.return_value = b'{"done":true,"done_reason":"stop","response":"{}"}'
+    previous = None
+    for version in ("triage-v3", "triage-v2"):
+        http.reset_mock()
+        created = client.post("runs", json=dict(PLAN, prompt_version=version)).json()
+        key = created["id"]
+        run = client.get("runs/" + key).json()
+        assert run["prompt_version"] == created["prompt_version"] == version
+        assert client.get("runs").json()["items"][0]["prompt_version"] == version
+        sent = http.return_value.request.call_args_list
+        assert len(sent) == len(run["trials"]) == 3
+        for trial, call in zip(run["trials"], sent, strict=True):
+            assert trial["prompt_version"] == version and trial["status"] == "invalid"
+            payload = json.loads(call.args[2])
+            assert trial["diagnostic"]["payload"] == payload
+            assert ("recommendation MUST" in payload["prompt"]) == (
+                version == "triage-v3"
+            )
+        if previous:
+            assert client.get("runs/" + previous["id"]).json() == previous
+        previous = run
+
+
+MATRIX = dict(
+    scenario="checkout",
+    seed=0,
+    suite="single",
+    models=["4b", "8b", "qwen35-4b", "ministral3-8b"],
+    retrieval=[True, False],
+)
+
+
+def test_catalog_matrix(client, monkeypatch):
+    from backend import registry
+
+    catalog = client.get("catalog").json()
+    assert catalog["max_trials"] == 12 and catalog["default_model"] == "8b"
+    assert catalog["models"] == registry.catalog(True)
+    assert [m["id"] for m in catalog["models"]] == MATRIX["models"]
+    assert all(m["status"] == "fake" for m in catalog["models"])
+    requests = []
+    orig = analysis._fake
+
+    def capture(req):
+        requests.append(req)
+        return orig(req)
+
+    monkeypatch.setattr(analysis, "_fake", capture)
+    launch = client.post("runs", json=dict(MATRIX, prompt_version="triage-v3"))
+    assert launch.status_code == 202
+    run = client.get("runs/" + launch.json()["id"]).json()
+    assert run["profiles"] == catalog["models"]
+    assert run["arms"] == [
+        "4b",
+        "control",
+        "8b",
+        "8b-plain",
+        "qwen35-4b",
+        "qwen35-4b-plain",
+        "ministral3-8b",
+        "ministral3-8b-plain",
+    ]
+    assert run["done"] == run["total"] == len(requests) == 8
+    for trial, req in zip(run["trials"], requests, strict=True):
+        _, rag = registry.ARMS[trial["arm"]]
+        assert trial["status"] == "done"
+        assert trial["incident"] == run["trials"][0]["incident"]
+        assert req.prompt_version == "triage-v3"
+        assert bool(req.documents) == rag
+        assert req.prompt() == requests[0 if rag else 1].prompt()
+        assert ("control" in trial["grade"]["reason"].lower()) != rag
+    assert client.get("runs").json()["items"][0]["profiles"] == run["profiles"]
+
+
+def test_matrix_limits(client):
+    for settings in [
+        dict(models=[]),
+        dict(retrieval=[]),
+        dict(models=["4b", "4b"]),
+        dict(models=["control"]),
+        dict(models=["qwen3:4b-q4_K_M"]),
+        dict(retrieval=[1]),
+        dict(retrieval=[True, True]),
+        dict(arms=["4b"]),
+        dict(suite="dev"),
+    ]:
+        assert client.post("runs", json=dict(MATRIX, **settings)).status_code == 422
+    for modes in ([True], [False]):
+        created = client.post("runs", json=dict(MATRIX, suite="dev", retrieval=modes))
+        assert created.status_code == 202
+        assert created.json()["total"] == 12
+
+
+def test_unverified_profiles(client, monkeypatch):
+    from backend import registry
+
+    monkeypatch.setenv("MODEL_PROVIDER", "ollama")
+    monkeypatch.setenv("MODEL_TAG", "unlisted")
+    assert client.get("incidents").status_code == 200
+    assert (
+        client.post("incidents", json=dict(scenario="checkout", seed=505)).status_code
+        == 503
+    )
+    monkeypatch.setenv("MODEL_TAG", registry.MODELS["8b"]["tag"])
+    for inventory in ({}, None):
+        monkeypatch.setattr(registry, "_inventory", lambda: inventory)
+        assert client.post("runs", json=MATRIX).status_code == 409
+        assert (
+            client.post(
+                "incidents", json=dict(scenario="checkout", seed=505)
+            ).status_code
+            == 503
+        )
+        assert (
+            client.get("incidents/" + data.generate("checkout", 505)["id"]).status_code
+            == 404
+        )
+
+
+def test_custom_cases(client):
+    suite = client.get("catalog").json()["case_suites"][0]
+    entries = suite["cases"]
+    assert len({c["id"] for c in entries}) == 40
+    choices = [dict(id=c["id"], seed=c["seed"]) for c in entries[:5]]
+    plan = dict(
+        MATRIX, suite="custom", suite_id=suite["id"], models=["4b"], cases=choices
+    )
+    assert client.post("runs", json=dict(plan, suite_id="unknown")).status_code == 422
+    assert all(set(c) == {"id", "scenario", "seed", "split"} for c in entries)
+    for bad in [
+        choices[:2],
+        choices[:1] * 3,
+        [dict(choices[0], id="unknown")],
+        [dict(choices[0], seed=1)],
+    ]:
+        assert client.post("runs", json=dict(plan, cases=bad)).status_code == 422
+    assert client.post("runs", json=dict(plan, models=["4b", "8b"])).status_code == 422
+    created = client.post("runs", json=plan)
+    assert created.status_code == 202
+    run = client.get("runs/" + created.json()["id"]).json()
+    assert run["cases"] == entries[:5]
+    trials = run["trials"]
+    assert len(trials) == 10
+    assert [t["incident"] for t in trials[:5]] == [t["incident"] for t in trials[5:]]
+
+
+@pytest.mark.parametrize("key", ["extraction", "grounded"])
+def test_direct_run(client, monkeypatch, key):
+    monkeypatch.setattr(
+        storage, "retrieve", lambda *a: pytest.fail("unexpected retrieval")
+    )
+    category = next(
+        s for s in client.get("catalog").json()["case_suites"] if s["id"] == key
+    )
+    assert len(category["cases"]) == 6
+    assert all("expected" not in c for c in category["cases"])
+    plan = dict(
+        suite="custom",
+        suite_id=key,
+        scenario=key,
+        seed=0,
+        models=["4b", "8b"],
+        prompt_version=category["version"],
+        cases=[dict(id=c["id"], seed=0) for c in category["cases"][:5]],
+    )
+    for patch in (
+        dict(retrieval=[True]),
+        dict(prompt_version="triage-v3"),
+        dict(cases=[dict(id="checkout-0", seed=0)]),
+    ):
+        assert client.post("runs", json=plan | patch).status_code == 422
+    created = client.post("runs", json=plan)
+    assert created.status_code == 202
+    run = client.get("runs/" + created.json()["id"]).json()
+    assert run["status"] == "completed" and run["done"] == 10
+    for arm in run["arms"]:
+        m = run["metrics"][arm]
+        assert m["fake"] == m["pass"] + m["fail"] == 5
+    for t in run["trials"]:
+        assert t["expected"] and t["report"]["output"]
+        assert "expected" not in t["incident"]
+    assert [t["incident"] for t in run["trials"][:5]] == [
+        t["incident"] for t in run["trials"][5:]
+    ]
+
+
+@pytest.mark.parametrize(
+    "suite,fields,verdict",
+    [
+        ("extraction", dict(note="Dispatch clips."), "ungraded"),
+        (
+            "extraction",
+            dict(
+                note="Dispatch clips.",
+                expected=dict(item="clips", quantity=None, urgent=None),
+            ),
+            "pass",
+        ),
+        ("grounded", dict(a="Red box", b="Blue box", question="How many?"), "ungraded"),
+        (
+            "grounded",
+            dict(
+                a="Red box",
+                b="Blue box",
+                question="How many?",
+                expected=dict(answer=None, citation=None),
+            ),
+            "pass",
+        ),
+        (
+            "grounded",
+            dict(
+                a="Red box",
+                b="Blue box",
+                question="Which colour first?",
+                expected=dict(answer="Red", citation="A"),
+            ),
+            "fail",
+        ),
+    ],
+)
+def test_custom_input(client, suite, fields, verdict):
+    plan = dict(
+        suite="custom",
+        suite_id=suite,
+        scenario=suite,
+        seed=0,
+        models=["4b", "8b"],
+        prompt_version=suite + "-v1",
+        cases=[dict(id="custom", seed=0)],
+        custom_input=fields,
+    )
+    for patch in (
+        dict(cases=[dict(id="standard", seed=0)]),
+        dict(custom_input={}),
+        dict(custom_input=dict(note="a" * 1201)),
+        dict(suite_id="it-triage", prompt_version="triage-v2"),
+    ):
+        assert client.post("runs", json=plan | patch).status_code == 422
+    created = client.post("runs", json=plan)
+    assert created.status_code == 202
+    key = created.json()["id"]
+    path = "runs/" + key
+    detail = client.get(path)
+    assert detail.headers["cache-control"] == "no-store"
+    run = detail.json()
+    assert run["status"] == "completed" and run["custom_input"] == fields
+    assert run["trials"][0]["incident"] == run["trials"][1]["incident"]
+    for trial in run["trials"]:
+        assert trial["expected"] == fields.get("expected")
+        assert trial["grade"]["verdict"] == verdict
+        metrics = run["metrics"][trial["arm"]]
+        assert metrics["eligible"] == int(verdict != "ungraded")
+        assert metrics[verdict] == 1
+    row = next(r for r in client.get("runs").json()["items"] if r["id"] == key)
+    assert "custom_input" not in row and "input" not in row["cases"][0]
+    assert (
+        client.request("DELETE", path, json=dict(confirm=key, count=2)).status_code
+        == 200
+    )
+    assert client.get(path).status_code == 404
+
+
+def test_library(client, monkeypatch):
+    monkeypatch.setattr(analysis, "_ollama", lambda *_: pytest.fail("inference"))
+    monkeypatch.setattr(storage, "retrieve", lambda *_: pytest.fail("retrieval"))
+    suites = client.get("catalog").json()["case_suites"]
+    assert sum(len(s["cases"]) for s in suites) == 52
+    for suite in suites:
+        for c in suite["cases"]:
+            url = f"library/{suite['id']}/{c['id']}"
+            item = client.get(url).json()
+            assert item["expected"]
+            if suite["id"] == "it-triage":
+                assert item["incident"] == data.generate(c["scenario"], c["seed"])
+                assert all(r["service"] == c["scenario"] for r in item["library"])
+                assert item["expected"]["scenario"] == c["scenario"]
+            else:
+                assert item["input"] == c["input"]
+    for invalid in [
+        "it-triage/custom",
+        "grounded/custom",
+        "extraction/returns",
+        "unknown/standard",
+    ]:
+        assert client.get("library/" + invalid).status_code == 404
+    for old in ("incidents", "evaluation"):
+        assert (
+            client.get("http://localhost/" + old, follow_redirects=False).headers[
+                "location"
+            ]
+            == "/#" + old
+        )

@@ -1,0 +1,9 @@
+# Fictional data pack v1
+
+The generator reads only templates.psv. Each row combines an event, a numeric observation, a diagnostic log line and a ticket. The scenario selects a service. A bounded integer seed selects one of five variants by remainder, fixes the UTC timeline and adds a small variation to eligible metrics. Seeds beyond the evaluation set can reuse templates, so do not count them as independent test cases. Imports must match a regenerated record.
+
+Only the evaluator calls cases() to read gold.psv. These manually specified expectations predate model inference. The ticket is required evidence for impact and affected service. The log is the primary evidence for diagnosis, with the event and metric as supporting context. The designated runbook section supports the human check. Blank cause, check and chunk fields indicate required abstention with unknown classifications. The telemetry service has no indexed guidance. Some archive and dispatch reports disagree internally despite available documentation.
+
+The development and held-out splits have 24 and 16 distinct templates, including four and three abstentions respectively. No log symptom repeats. A single candidate service and explicit ticket wording make this a controlled grounding exercise. Accuracy here cannot establish multi-service triage quality. Keyword scores can miss correct paraphrases, so inspect claim support manually.
+
+Run `python -m unittest discover -s tests -p test_data.py -v` from the repository root. The manifest pins SHA-256 digests of compact sorted-key JSON for each ordered collection, including the extracted heading sections from [the runbook](../runbooks/operations.md). To inspect a proposed revision use `python -c "import runpy; runpy.run_path('tests/test_data.py', run_name='__main__')"`. Review changes, increment VERSION when altering generation and use fresh held-out variants after tuning. Keep labels and manifests out of retrieval and prompts.

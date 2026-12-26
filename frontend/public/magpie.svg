@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 72">
+  <title>Black and white magpie in a yellow nest</title>
+  <path fill="#111318" stroke="#fff" stroke-linejoin="round" stroke-width="2" d="M2 56 29 29Q33 24 43 21C47 5 62 4 68 17L79 22 67 24C63 36 70 46 53 51L32 43 6 62 14 52Z"/>
+  <path fill="#fafafa" d="M31 39Q51 33 48 26C53 32 60 32 64 29Q64 43 55 48L40 46Z"/>
+  <path fill="#293039" d="M11 53 32 31Q44 22 49 28L41 37Z"/>
+  <path fill="white" d="M24 39Q38 19 49 26Q44 30 40 33Z"/>
+  <circle cx="60" cy="17" r="2.4" fill="#fff"/>
+  <path fill="#f5b700" d="M19 43Q44 52 74 43L68 56Q47 77 25 56Z"/>
+  <g fill="none" stroke-linecap="round">
+    <path stroke="#ffdc43" stroke-width="5" d="M20 43Q49 55 74 42M25 53Q47 64 70 51M32 61Q47 68 62 61"/>
+    <path stroke="#b47600" stroke-width="2" d="M24 47 42 55M68 48 47 56M36 60 59 55"/>
+  </g>
+</svg>

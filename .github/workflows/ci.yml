@@ -1,0 +1,56 @@
+name: Project checks
+"on": [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  guidance:
+    name: Documentation and privacy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate tracked files and local links
+        run: python3 scripts/check_project.py
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Lint and unit tests
+        run: |
+          python -m pip install -r requirements.txt
+          ruff check backend benchmarks scripts tests
+          python -m pytest -q --ignore=tests/test_api.py
+      - name: Validate both Compose configurations
+        run: |
+          python scripts/stack.py cpu config -q
+          python scripts/stack.py gpu config -q
+      - name: Build release image and verify V1 migration, experiment lifecycle and grading on disposable pgvector
+        run: |
+          python scripts/stack.py cpu build app
+          python scripts/stack.py cpu up -d --wait db
+          python scripts/stack.py cpu run --rm --no-deps -e TEST_DATABASE=disposable -e MODEL_PROVIDER=fake app python -m pytest -p no:cacheprovider -q

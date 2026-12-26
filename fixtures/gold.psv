@@ -1,0 +1,41 @@
+split|scenario|seed|severity|service|cause|check|chunk_id|abstain
+dev|checkout|0|critical|checkout|pool exhaustion|active connections|R01|no
+dev|search|101|low|search|cold cache|cache hit rates|R07|no
+dev|media|203|critical|media|signature mismatch|signing key|R14|no
+dev|dispatch|304|unknown|unknown||||yes
+dev|ledger|402|high|ledger|incomplete rate update|rate timestamps|R23|no
+dev|identity|501|critical|identity|connection limit|connection counts|R27|no
+dev|archive|602|medium|archive|worker saturation|worker availability|R33|no
+dev|telemetry|700|unknown|unknown||||yes
+dev|checkout|801|high|checkout|coupon syntax|coupon rules|R02|no
+dev|search|902|high|search|shard allocation|partition placement|R08|no
+dev|media|1000|medium|media|worker saturation|worker capacity|R11|no
+dev|dispatch|1102|low|dispatch|repeated scheduling|scheduler history|R18|no
+dev|ledger|1201|critical|ledger|schema mismatch|required columns|R22|no
+dev|identity|1300|high|identity|replica lag|replication offsets|R26|no
+dev|archive|1401|low|archive|retention extension|retention policy|R32|no
+dev|telemetry|1501|unknown|unknown||||yes
+dev|checkout|1602|medium|checkout|tax latency|tax lookup timing|R03|no
+dev|search|1704|medium|search|feature lookup latency|feature timing|R10|no
+dev|media|1802|low|media|retention lock|retention dates|R13|no
+dev|dispatch|1900|critical|dispatch|missing routes|routing table|R16|no
+dev|ledger|2000|medium|ledger|lock contention|lock holders|R21|no
+dev|identity|2102|low|identity|cold cache|warmup duration|R28|no
+dev|archive|2204|high|archive|key version mismatch|key versions|R35|no
+dev|telemetry|2303|unknown|unknown||||yes
+heldout|checkout|2403|high|checkout|policy version mismatch|policy versions|R04|no
+heldout|search|2503|critical|search|untrusted certificate chain|trust bundle|R09|no
+heldout|media|2604|medium|media|cache expiry|object lifetime|R15|no
+heldout|dispatch|2701|medium|dispatch|throttling|rate limits|R17|no
+heldout|ledger|2803|low|ledger|snapshot expiry|snapshot lifetime|R24|no
+heldout|identity|2903|high|identity|redirect loop|redirect targets|R29|no
+heldout|archive|3003|unknown|unknown||||yes
+heldout|telemetry|3102|unknown|unknown||||yes
+heldout|checkout|3204|low|checkout|font loading|font manifest|R05|no
+heldout|search|3300|medium|search|index lag|disk reads|R06|no
+heldout|media|3401|high|media|replication gap|replica manifests|R12|no
+heldout|dispatch|3503|high|dispatch|subscription loss|topic ownership|R19|no
+heldout|ledger|3604|medium|ledger|memory pressure|batch memory|R25|no
+heldout|identity|3704|medium|identity|unavailable index|index rebuild|R30|no
+heldout|archive|3800|critical|archive|storage exhaustion|free space|R31|no
+heldout|telemetry|3904|unknown|unknown||||yes
