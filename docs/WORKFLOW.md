@@ -29,3 +29,9 @@ Start with Git search. If the same lookup repeatedly fails, add a map link or de
 - [OpenAI harness engineering](https://openai.com/index/harness-engineering/) for a small repository map.
 - [Anthropic context engineering](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents) for just-in-time retrieval.
 - [Codex execution plans](https://developers.openai.com/cookbook/articles/codex_exec_plans) for resumable work. Here only long tasks need a living plan.
+
+## Check a change locally
+
+From the root run `python scripts/verify.py --changed --base HEAD --dry-run`. Drop `--dry-run` to execute, add `--json` for paths and results. Use a known ancestor instead of HEAD to include committed work. Scope unions base-to-index, staged, unstaged and nonignored untracked files. Renames count both sides. The privacy scan sees only the index. Review and stage intended paths yourself. Any unstaged or untracked work leaves coverage incomplete.
+
+Markdown guidance gets privacy checks. UI runs lint, tests and build. Python and fixtures run verifier tests, lint and backend tests excluding database integration. Compose runs CPU and GPU configuration checks. Mixed code areas and unknown paths run all local checks. Use README prerequisites. Each command has five minutes. Execution exits nonzero for empty, incomplete, unavailable or failed checks. Dry runs only validate planning. Diagnostics and ignored `.local/verification` logs are private. CI still owns disposable integration and release gates.
