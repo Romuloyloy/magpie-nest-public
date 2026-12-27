@@ -252,6 +252,9 @@ def process(key, fake):
                 result = runner.execute(
                     incident, chunks, arm, fake, trial["prompt_version"]
                 )
+                result["coverage"] = scoring.coverage(
+                    trial["expected"], result, rag, chunks
+                )
                 if result["report"]:
                     result["grade"] = scoring.grade(
                         trial["expected"], result["report"], arm

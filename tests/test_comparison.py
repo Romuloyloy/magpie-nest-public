@@ -45,6 +45,17 @@ def run_matrix(monkeypatch):
             payload = json.loads(body)
             assert payload["model"] == trial["model"]
             assert payload == trial["report"]["inspection"]["payload"]
+            if "observations" in trial["incident"]:
+                coverage = trial["coverage"]
+                if trial["trace"]["sections"]:
+                    if trial["expected"]["chunk_id"] == "R01":
+                        assert coverage["matched"] == ["R01"]
+                    else:
+                        assert coverage["missed"] == ["R02"]
+                else:
+                    assert coverage["state"] == "disabled"
+            else:
+                assert "coverage" not in trial
             bodies[payload["model"]] = body
 
         # All current profiles share decoding settings. Only the tag may differ.
@@ -85,7 +96,11 @@ def test_triage_wire(monkeypatch, run_matrix, rag, version):
         scoring, "expected", lambda item: dict(reference, severity="low")
     )
     assert run_matrix(answer, "fail", **setup) == before
-    assert retrieve.call_count == (2 if rag else 0)
+    monkeypatch.setattr(
+        scoring, "expected", lambda item: dict(reference, chunk_id="R02")
+    )
+    assert run_matrix(answer, "pass", **setup) == before
+    assert retrieve.call_count == (3 if rag else 0)
     for call in retrieve.call_args_list:
         assert call.args == (incident,)
     prompt = json.loads(next(iter(before.values())))["prompt"]

@@ -100,6 +100,21 @@ export type Gold = {
 	abstain: boolean;
 };
 export type Trial = {
+	coverage?: {
+		version: string;
+		label: "supported" | "no_relevant" | "ambiguous" | "unlabelled";
+	} & (
+		| { state: "scored"; matched: string[]; missed: string[]; total: number }
+		| {
+				state:
+					| "disabled"
+					| "guard"
+					| "missing"
+					| "fake"
+					| "unconfirmed"
+					| "ungraded";
+		  }
+	);
 	trace?: {
 		sections?: string[];
 		trimmed?: number;

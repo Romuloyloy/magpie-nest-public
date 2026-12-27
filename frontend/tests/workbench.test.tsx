@@ -292,10 +292,19 @@ it("separates historical failures from rejected text", () => {
 	} as const;
 	render(<Actual trial={trial} />);
 	screen.getByText(/Historical trial/);
+	screen.getByText(/Runbook coverage unknown/);
 	render(
 		<Actual
 			trial={{
 				...trial,
+				coverage: {
+					version: "it-sections-v1",
+					label: "supported",
+					state: "scored",
+					total: 1,
+					matched: [],
+					missed: ["R01"],
+				},
 				trace: {
 					sections: ["guide-A"],
 					prompt_eval_count: 750,
@@ -319,6 +328,7 @@ it("separates historical failures from rejected text", () => {
 	);
 	screen.getByText(/configured output cap/);
 	screen.getByText(/guide-A/);
+	screen.getByText(/0\/1 relevant sections sent.*Missed R01/);
 	screen.getByText("Severity required");
 	screen.getByText("<img>");
 });

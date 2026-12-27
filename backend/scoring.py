@@ -29,6 +29,43 @@ def expected(incident: dict) -> dict:
     return _references()[scenario, seed % 5].copy()
 
 
+def coverage(expected: dict, result: dict, rag: bool, chunks: list) -> dict:
+    """Section recall on sent evidence only. Never used for grading or inference."""
+    # v1 uses independent gold.psv section labels for 33 supported variants.
+    # Conflicting dispatch/archive tickets have no unique diagnosis. Telemetry
+    # has no guide. Neither belongs in the recall denominator.
+    relevant = set(filter(None, expected.get("chunk_id", "").split(",")))
+    label = "supported" if relevant else "unlabelled"
+    if expected.get("scenario") == "telemetry":
+        label = "no_relevant"
+    elif expected.get("abstain"):
+        label = "ambiguous"
+    summary = dict(version="it-sections-v1", label=label)
+    mode = ((result.get("report") or {}).get("inspection") or {}).get("mode")
+    sent = (result.get("trace") or {}).get("sections")
+    if not rag:
+        state = "disabled"
+    elif mode == "guard":
+        state = "guard" if chunks else "missing"
+    elif mode == "fake" or result.get("model") == "fake":
+        state = "fake"
+    elif not sent:
+        state = "unconfirmed"
+    elif label != "supported":
+        state = "ungraded"
+    else:
+        matched = sorted(relevant.intersection(sent))
+        missed = sorted(relevant.difference(sent))
+        return dict(
+            summary,
+            state="scored",
+            matched=matched,
+            missed=missed,
+            total=len(relevant),
+        )
+    return dict(summary, state=state)
+
+
 def grade(expected: dict, report: dict | None, arm: str) -> dict:
     """Compare validated analysis fields only. Control lacks runbook validation."""
     context = []

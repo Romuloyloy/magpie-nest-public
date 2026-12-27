@@ -55,6 +55,44 @@ function Fields({
 	);
 }
 
+function Coverage({ coverage: c }: Pick<Trial, "coverage">) {
+	if (!c) return <small>Runbook coverage unknown · no saved measurement</small>;
+	return (
+		<small>
+			<strong>Runbook coverage</strong> ·{" "}
+			{c.state === "scored" ? (
+				<>
+					{c.matched.length}/{c.total} relevant sections sent · Matched{" "}
+					{c.matched.join(", ") || "none"} · Missed{" "}
+					{c.missed.join(", ") || "none"}. Measures request contents only,
+					independent of citation validity and answer correctness.
+				</>
+			) : (
+				<>
+					{
+						{
+							disabled: "Runbooks disabled",
+							guard: "Preflight guard skipped inference",
+							missing: "No sections retrieved · guard skipped inference",
+							fake: "Fake provider",
+							unconfirmed: "Request evidence unconfirmed",
+							ungraded: "Ungraded",
+						}[c.state]
+					}
+					{c.label !== "supported" &&
+						" · " +
+							{
+								ambiguous: "Ambiguous evidence",
+								no_relevant: "No relevant section exists",
+								unlabelled: "No reference label",
+							}[c.label]}
+				</>
+			)}{" "}
+			· {c.version}
+		</small>
+	);
+}
+
 export function Actual({
 	trial,
 	profiles = [],
@@ -151,6 +189,10 @@ export function Actual({
 			) : (
 				grade && <p>{grade.reason}</p>
 			)}
+			{"observations" in incident &&
+				["done", "invalid", "timeout"].includes(status) && (
+					<Coverage coverage={trial.coverage} />
+				)}
 			{t?.done_reason === "length" && (
 				<strong>
 					{cap && t.eval_count === cap
