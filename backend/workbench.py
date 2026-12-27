@@ -247,7 +247,9 @@ def process(key, fake):
                 incident, arm = trial["incident"], trial["arm"]
                 _, rag = registry.ARMS[arm]
                 if rag and incident["id"] not in cache:
-                    cache[incident["id"]] = storage.retrieve(incident)
+                    cache[incident["id"]] = storage.retrieve(
+                        incident, limit=run["retrieval_top_k"]
+                    )
                 chunks = cache[incident["id"]] if rag else []
                 result = runner.execute(
                     incident, chunks, arm, fake, trial["prompt_version"]
@@ -333,6 +335,11 @@ def start(plan: Plan, background: BackgroundTasks):
             409,
             "A selected model is missing or could not be verified locally. Refresh the catalog.",
         )
+    retrieval = not direct and any(registry.ARMS[a][1] for a in arms)
+    try:
+        limit = storage.top_k() if retrieval else None
+    except ValueError:
+        raise HTTPException(503, "Invalid retrieval configuration.") from None
     trials = [
         dict(
             arm=arm,
@@ -369,6 +376,11 @@ def start(plan: Plan, background: BackgroundTasks):
         status="running",
         total=len(trials),
         trials=trials,
+        snapshot_version=1,
+        benchmark_version="workbench-v1",
+        scorer_version=f"{direct.VERSION}-exact-v1" if direct else "it-triage-v1",
+        retrieval_version="pgvector-cosine-v1" if retrieval else None,
+        retrieval_top_k=limit,
         fixture_version=direct.VERSION if direct else data.VERSION,
         encoder=None if direct else storage.ENCODER,
     )
@@ -427,9 +439,13 @@ def rename(key: str, body: Rename):
     title = body.title.strip()
     require(title)
     with storage.connect() as db:
-        run = read(db, key)
-        run["title"] = title
-        save(db, run)
+        # Metadata only. Never rebuild historical metrics with today's rules.
+        row = db.execute(
+            "UPDATE experiments SET snapshot=jsonb_set(snapshot, '{title}', %s) "
+            "WHERE id=%s RETURNING id",
+            (Jsonb(title), key),
+        ).fetchone()
+        require(row, 404)
     return dict(title=title)
 
 

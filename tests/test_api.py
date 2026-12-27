@@ -143,6 +143,66 @@ def test_workbench(client, monkeypatch):
     assert client.get(path).status_code == 404
 
 
+def test_frozen_run_and_legacy_rename(client, monkeypatch):
+    from backend import scoring, workbench
+    from psycopg.types.json import Jsonb
+
+    monkeypatch.setenv("RETRIEVAL_TOP_K", "2")
+    first = client.post("runs", json=PLAN).json()
+    path = "runs/" + first["id"]
+    original = client.get(path).json()
+    assert original["snapshot_version"] == 1
+    assert original["benchmark_version"] == "workbench-v1"
+    assert original["scorer_version"] == "it-triage-v1"
+    assert original["retrieval_version"] == "pgvector-cosine-v1"
+    assert original["retrieval_top_k"] == 2
+    assert all(p["digest"] is None for p in original["profiles"])
+
+    monkeypatch.setenv("RETRIEVAL_TOP_K", "4")
+    monkeypatch.setattr(data, "VERSION", "changed")
+    monkeypatch.setattr(
+        scoring, "grade", lambda *_: dict(verdict="fail", reason="changed scorer")
+    )
+    other = client.post("runs", json=PLAN).json()
+    assert other["id"] != original["id"]
+    rerun = client.get("runs/" + other["id"]).json()
+    assert rerun["retrieval_top_k"] == 4
+    assert rerun["fixture_version"] == "changed"
+    assert rerun["trials"][0]["grade"]["verdict"] == "fail"
+    assert original["trials"][0]["grade"]["verdict"] == "pass"
+    assert client.get(path).json() == original
+
+    monkeypatch.setattr(workbench, "summarize", lambda *_: pytest.fail("recomputed"))
+    assert client.patch(path, json={"title": "Frozen"}).status_code == 200
+    assert client.get(path).json() == dict(original, title="Frozen")
+
+    legacy = dict(original)
+    for field in (
+        "snapshot_version",
+        "benchmark_version",
+        "scorer_version",
+        "profiles",
+        "retrieval_version",
+        "retrieval_top_k",
+        "prompt_version",
+    ):
+        legacy.pop(field)
+    for trial in legacy["trials"]:
+        trial.pop("prompt_version")
+    with storage.connect() as db:
+        db.execute(
+            "UPDATE experiments SET snapshot=%s WHERE id=%s",
+            (Jsonb(legacy), legacy["id"]),
+        )
+    assert client.get(path).json() == legacy
+    assert client.patch(path, json={"title": "Legacy"}).status_code == 200
+    assert client.get(path).json() == dict(legacy, title="Legacy")
+    confirmation = dict(confirm=legacy["id"], count=3)
+    assert client.request("DELETE", path, json=confirmation).status_code == 200
+    assert client.get(path).status_code == 404
+    assert client.get("runs/" + other["id"]).json() == rerun
+
+
 def test_between_trial_cancel(client, monkeypatch):
     from backend import runner, workbench
 
@@ -157,6 +217,10 @@ def test_between_trial_cancel(client, monkeypatch):
     monkeypatch.setattr(runner, "execute", interrupt)
     key = client.post("runs", json=dict(PLAN, suite="dev")).json()["id"]
     run = client.get("runs/" + key).json()
+    assert all(
+        t["report"] is None and t["grade"] is None and "trace" not in t
+        for t in run["trials"][1:]
+    )
     assert run["status"] == "cancelled" and run["total"] == 9
     assert [t["status"] for t in run["trials"]] == ["done"] + ["cancelled"] * 8
 

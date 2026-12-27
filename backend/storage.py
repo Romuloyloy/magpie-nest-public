@@ -57,7 +57,11 @@ def setup(chunks):
             )
 
 
-def retrieve(incident):
+def top_k():
+    return max(1, min(5, int(os.getenv("RETRIEVAL_TOP_K", "3"))))
+
+
+def retrieve(incident, *, limit=None):
     query = embed(" ".join(x["text"] for x in incident["observations"]))
     with connect() as db:
         rows = db.execute(
@@ -68,7 +72,7 @@ def retrieve(incident):
                 query,
                 incident["service_candidates"],
                 ENCODER,
-                max(1, min(5, int(os.getenv("RETRIEVAL_TOP_K", "3")))),
+                top_k() if limit is None else limit,
             ),
         ).fetchall()
         return [item for item, score in rows if 0.08 <= score <= 1.00001]

@@ -159,6 +159,13 @@ export type Entry = Pick<
 > & {
 	arms: Arm[];
 	profiles?: Profile[];
+	snapshot_version?: number;
+	benchmark_version?: string;
+	fixture_version?: string;
+	scorer_version?: string;
+	retrieval_version?: string | null;
+	retrieval_top_k?: number | null;
+	encoder?: string | null;
 	prompt_version?: PromptVersion;
 	id: string;
 	title: string;

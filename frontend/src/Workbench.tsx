@@ -176,7 +176,7 @@ export function Actual({
 				{trial.report?.inspection?.payload || d?.payload
 					? "Request prompt"
 					: "Prompt setting"}{" "}
-				{trial.prompt_version ?? "triage-v2"}
+				{trial.prompt_version ?? "unknown"}
 			</small>
 			{diagnostic(arm) && (
 				<strong>Diagnostic only · no verified guidance</strong>
@@ -619,7 +619,7 @@ export function Workbench({
 										{label(row)}
 										<small>
 											{timestamp(row.created_at)} UTC · {row.status} /{" "}
-											{row.prompt_version ?? "triage-v2"}
+											{row.prompt_version ?? "unknown"}
 										</small>
 										<small>
 											{row.arms
@@ -657,7 +657,7 @@ export function Workbench({
 							{catalog.case_suites.find((s) => s.id === run.suite_id)?.label ??
 								suites[run.suite]}{" "}
 							· {run.done}/{run.total} finished / Prompt setting{" "}
-							{run.prompt_version ?? "triage-v2"}
+							{run.prompt_version ?? "unknown"}
 						</small>
 						{!active(run) && (
 							<Manage
@@ -672,9 +672,24 @@ export function Workbench({
 								}}
 							/>
 						)}
+						{!run.snapshot_version && (
+							<small>Legacy run. Snapshot version unknown.</small>
+						)}
 						{run.profiles?.length ? (
 							<details>
 								<summary>Saved model profiles</summary>
+								{run.snapshot_version && (
+									<p>
+										Snapshot v{run.snapshot_version} / Benchmark{" "}
+										{run.benchmark_version}
+										{" / "}Fixtures {run.fixture_version} / Scorer{" "}
+										{run.scorer_version}
+										<br />
+										{run.retrieval_version
+											? `Runbook trials: ${run.retrieval_version}, ${run.encoder}, top ${run.retrieval_top_k}`
+											: "No runbook retrieval"}
+									</p>
+								)}
 								{run.profiles.map((p) => (
 									<p key={p.id}>
 										{p.label} / {p.tag} / {p.quantization}

@@ -164,6 +164,8 @@ it("previews evidence, posts only matched settings and separates grading from mo
 	click(/Start run/);
 	await screen.findByText(/Pool exhausted/);
 	expect(screen.getAllByText("Wrong severity")).toHaveLength(2);
+	expect(screen.getAllByText("Prompt setting unknown")).toHaveLength(2);
+	expect(screen.getByText(/Snapshot version unknown/)).toBeTruthy();
 	expect(screen.getAllByText("fail")).toHaveLength(2);
 	const sent = fetch.mock.calls.filter(([, init]) => init.method === "POST");
 	expect(sent).toHaveLength(1);
