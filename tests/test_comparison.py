@@ -1,0 +1,131 @@
+"""Matched Workbench runs through the real serializer, with no live DB or model."""
+
+import json
+from unittest.mock import MagicMock, Mock
+
+import pytest
+
+from backend import analysis, data, registry, scoring, storage, tasks, workbench
+
+
+@pytest.fixture
+def run_matrix(monkeypatch):
+    monkeypatch.setenv("MODEL_CONTEXT", "4096")
+    monkeypatch.delenv("MODEL_PROVIDER", raising=False)
+    monkeypatch.delenv("OLLAMA_URL", raising=False)
+    monkeypatch.setattr(storage, "connect", MagicMock())
+    profiles = [dict(m, status="installed") for m in registry.MODELS.values()]
+    monkeypatch.setattr(registry, "catalog", lambda fake: profiles)
+    conn = Mock()
+    monkeypatch.setattr(analysis, "HTTPConnection", Mock(return_value=conn))
+
+    def run(answer, verdict, **setup):
+        conn.reset_mock()
+        response = conn.getresponse.return_value
+        response.status = 200
+        response.read.return_value = json.dumps(
+            dict(done=True, done_reason="stop", response=json.dumps(answer))
+        ).encode()
+
+        background = Mock()
+        plan = workbench.Plan(seed=0, models=list(registry.MODELS), **setup)
+        snapshot = workbench.start(plan, background)
+        monkeypatch.setattr(workbench, "read", lambda db, key: snapshot)
+        function, *args = background.add_task.call_args.args
+        function(*args)
+        assert snapshot["status"] == "completed"
+        trials = snapshot["trials"]
+        assert len(trials) == len(registry.MODELS)
+        assert {t["grade"]["verdict"] for t in trials} == {verdict}
+        assert conn.request.call_count == len(trials)
+        bodies = {}
+        for call, trial in zip(conn.request.call_args_list, trials, strict=True):
+            method, path, body, _ = call.args
+            assert (method, path) == ("POST", "/api/generate")
+            payload = json.loads(body)
+            assert payload["model"] == trial["model"]
+            assert payload == trial["report"]["inspection"]["payload"]
+            bodies[payload["model"]] = body
+
+        # All current profiles share decoding settings. Only the tag may differ.
+        assert set(bodies) == {p["tag"] for p in profiles}
+        first = json.loads(next(iter(bodies.values())))
+        for tag, body in bodies.items():
+            assert json.loads(body) == {**first, "model": tag}
+        return bodies
+
+    return run
+
+
+@pytest.mark.parametrize("rag", [True, False])
+@pytest.mark.parametrize("version", ["triage-v2", "triage-v3"])
+def test_triage_wire(monkeypatch, run_matrix, rag, version):
+    incident = data.generate("checkout", 0)
+    ticket = incident["observations"][-1]["id"]
+    guide = data.chunks()[0]
+    retrieve = Mock(return_value=[guide])
+    monkeypatch.setattr(storage, "retrieve", retrieve)
+    setup = dict(
+        scenario="checkout", suite="single", retrieval=[rag], prompt_version=version
+    )
+    answer = dict(
+        status="answered",
+        affected_service="checkout",
+        severity="critical",
+        classification_sources=[ticket],
+        diagnosis=dict(text="Checkout unavailable.", citations=[ticket]),
+        recommendation=dict(
+            text="Review impact.", citations=[guide["id"] if rag else ticket]
+        ),
+        reason=None,
+    )
+    before = run_matrix(answer, "pass", **setup)
+    reference = scoring.expected(incident)
+    monkeypatch.setattr(
+        scoring, "expected", lambda item: dict(reference, severity="low")
+    )
+    assert run_matrix(answer, "fail", **setup) == before
+    assert retrieve.call_count == (2 if rag else 0)
+    for call in retrieve.call_args_list:
+        assert call.args == (incident,)
+    prompt = json.loads(next(iter(before.values())))["prompt"]
+    assert prompt.startswith("triage-v2.")
+    assert ("recommendation MUST be an object" in prompt) == (version == "triage-v3")
+    assert all(o["text"] in prompt for o in incident["observations"])
+    assert (guide["text"] in prompt) is rag
+
+
+@pytest.mark.parametrize("key", ["extraction", "grounded"])
+@pytest.mark.parametrize("custom", [True, False])
+def test_direct_wire(monkeypatch, run_matrix, key, custom):
+    suite = tasks.SUITES[key]
+    slug, fixture = next(iter(suite.CASES.items()))
+    if key == "extraction":
+        fields = dict(note="Dispatch 12 bolts urgently.")
+        answer = dict(item="bolts", quantity=12, urgent=True)
+        alternate = dict(answer, quantity=11)
+    else:
+        fields = dict(a="No returns.", b="Returns within 30 days.", question="When?")
+        answer = dict(answer="30 days", citation="B")
+        alternate = dict(answer=None, citation=None)
+    setup = dict(
+        suite="custom",
+        suite_id=key,
+        scenario=key,
+        prompt_version=suite.VERSION,
+        cases=[dict(id="custom" if custom else slug, seed=0)],
+    )
+    if custom:
+        setup["custom_input"] = dict(fields, expected=answer)
+    before = run_matrix(answer, "pass", **setup)
+    if custom:
+        assert (
+            run_matrix(answer, "ungraded", **dict(setup, custom_input=fields)) == before
+        )
+        setup["custom_input"] = dict(fields, expected=alternate)
+        source = tasks.custom_case(key, fields)["input"]
+    else:
+        monkeypatch.setitem(fixture, "expected", alternate)
+        source = fixture["input"]
+    assert run_matrix(answer, "fail", **setup) == before
+    assert json.loads(next(iter(before.values())))["prompt"] == suite.prompt(source)
