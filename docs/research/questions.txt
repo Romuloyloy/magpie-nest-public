@@ -1,0 +1,10 @@
+How does the model catalog decide if an installed model matches a verified profile?
+How are invalid IT responses distinguished from failed grades?
+Where are runbook chunks selected by similarity and limited for a case?
+How does custom document QA validate an expected abstention?
+Where does the frontend restore a saved experiment into setup?
+How does the stack launcher restrict the bind address and enable GPU mode?
+What prevents a tracked environment file from passing privacy checks?
+How are saved runs recovered after an interruption?
+How does structured extraction grade an omitted key against an expected null?
+How does the workflow exercise the API against a disposable database?
