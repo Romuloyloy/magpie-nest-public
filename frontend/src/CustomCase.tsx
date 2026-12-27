@@ -1,3 +1,4 @@
+import { useId, useState } from "react";
 import {
 	trimCustom,
 	type CustomInput,
@@ -13,19 +14,27 @@ export function customPreview(input: CustomInput) {
 }
 
 export function customError(input: CustomInput) {
+	return inputError(input) || answerError(input);
+}
+
+function inputError(input: CustomInput) {
 	const data = trimCustom(input);
 	const fields = "note" in data ? [data.note] : [data.a, data.b, data.question];
 	if (fields.some((v) => !v || /\p{C}|\p{Zl}|\p{Zp}/u.test(v)))
 		return "Fill each input with one line of printable text.";
 	if (new TextEncoder().encode(customPreview(data)).length > 2400)
 		return "Shorten the sample to 2,400 UTF-8 bytes or less.";
+}
+
+function answerError(input: CustomInput) {
+	const data = trimCustom(input);
 	if ("question" in data && data.expected?.citation) {
 		const { answer, citation } = data.expected;
-		if (
-			!/^[a-zA-Z0-9 ]{1,64}$/.test(answer) ||
-			!(citation === "A" ? data.a : data.b).includes(answer)
-		)
-			return "Copy an exact phrase from the cited document using only letters A–Z, digits and spaces.";
+		if (!answer) return "Enter an answer or choose a different grading option.";
+		if (!/^[a-zA-Z0-9 ]{1,64}$/.test(answer))
+			return "Use only letters A-Z, digits and spaces.";
+		if (!(citation === "A" ? data.a : data.b).includes(answer))
+			return `Copy the exact wording from document ${citation}, including capitalization, or change the citation.`;
 	}
 }
 
@@ -33,18 +42,28 @@ function Field({
 	label,
 	value,
 	limit,
+	guidance,
+	error,
 	edit,
 }: {
 	label: string;
 	value: string;
 	limit: number;
+	guidance?: string;
+	error?: string;
 	edit: (s: string) => void;
 }) {
+	const description = useId();
+	const [touched, setTouched] = useState(false);
+	const invalid = !!error && (touched || value.length > 0);
 	return (
 		<div>
 			<label>
 				{label}
 				<textarea
+					aria-invalid={invalid || undefined}
+					aria-describedby={guidance ? description : undefined}
+					onBlur={() => setTouched(true)}
 					autoComplete="off"
 					spellCheck={false}
 					rows={limit > 240 ? 4 : 2}
@@ -53,6 +72,17 @@ function Field({
 					onChange={(e) => edit(e.target.value)}
 				/>
 			</label>
+			{guidance && (
+				<div id={description} aria-live="polite">
+					{invalid ? (
+						<strong className="answer-error">
+							Expected answer error. {error}
+						</strong>
+					) : (
+						<small>{guidance}</small>
+					)}
+				</div>
+			)}
 			<small>
 				{value.length} / {limit}
 			</small>
@@ -239,6 +269,8 @@ function Packet({
 					</label>
 					<Field
 						label="Expected answer"
+						guidance="Copy an exact phrase from the cited document using only letters A-Z, digits and spaces."
+						error={answerError(input)}
 						limit={64}
 						value={expected.answer}
 						edit={(answer) =>
@@ -258,7 +290,7 @@ export function CustomCase({
 	input: CustomInput;
 	change: (v: CustomInput) => void;
 }) {
-	const error = customError(input);
+	const error = inputError(input);
 	return (
 		<>
 			<small>

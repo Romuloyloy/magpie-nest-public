@@ -69,9 +69,23 @@ it("keeps optional grading separate from abstention, validates citations and cop
 		citation: null,
 	});
 	edit(/Grading/, "answer");
+	const field = screen.getByLabelText("Expected answer");
+	const message = () =>
+		document.getElementById(field.getAttribute("aria-describedby") ?? "")
+			?.textContent;
+	expect(message()).toMatch(/Copy an exact phrase/);
+	expect(field.hasAttribute("aria-invalid")).toBe(false);
+	fireEvent.blur(field);
+	expect(message()).toMatch(/Expected answer error.*Enter an answer/);
+	edit("Expected answer", "green.");
+	expect(message()).toMatch(/Use only letters/);
 	edit("Expected answer", "green");
+	expect(field.getAttribute("aria-invalid")).toBe("true");
+	expect(message()).toMatch(/Expected answer error.*document A/);
 	expect(start().disabled).toBe(true);
 	edit(/Citation/, "B");
+	expect(field.hasAttribute("aria-invalid")).toBe(false);
+	expect(message()).not.toMatch(/error/);
 	expect(start().disabled).toBe(false);
 	const saved = wire();
 	expect(saved.cases).toEqual([{ id: "custom", seed: 0 }]);
