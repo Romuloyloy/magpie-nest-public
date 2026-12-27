@@ -40,6 +40,19 @@ export function Pipeline() {
             <h2><BookOpen aria-hidden="true" /> Grounded document Q&amp;A</h2>
             <p>Both documents and the question go directly to the model. The grader checks the exact phrase and source ID. A reasonable paraphrase can fail. When neither document answers the question, both fields should be null.</p>
           </section>
+          <section>
+            <h2>Exact answers</h2>
+            <p>Each case includes the rules and a problem. The model returns one JSON string field named answer. Case and punctuation count. Fake mode uses fixed samples for these categories.</p>
+            <dl>
+              <dt><b>Quantity reasoning</b></dt><dd>Combine quantities, discounts and remainders.</dd>
+              <dt><b>Calendar calculations</b></dt><dd>Count days and convert fixed time offsets.</dd>
+              <dt><b>Dependency planning</b></dt><dd>Order jobs or detect a cycle.</dd>
+              <dt><b>Logical inference</b></dt><dd>Decide whether a claim follows, contradicts facts or remains open.</dd>
+              <dt><b>Program tracing</b></dt><dd>Predict printed values without executing code.</dd>
+              <dt><b>Table analysis</b></dt><dd>Group, filter and compare rows.</dd>
+              <dt><b>Text transformations</b></dt><dd>Apply ordered edits while preserving literal data.</dd>
+            </dl>
+          </section>
           <section className="nf-key">
             <h2>Reading a result</h2>
             <p><b>Invalid</b> means no response passed validation. A <b>fail</b> means an accepted response missed a grading rule.</p>

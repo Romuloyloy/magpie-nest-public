@@ -6,11 +6,15 @@ from dataclasses import dataclass
 
 from . import analysis, extraction, grounded, runner, registry
 
-SUITES = {"extraction": extraction, "grounded": grounded}
+from .skills import SKILLS
+
+SUITES = {"extraction": extraction, "grounded": grounded, **SKILLS}
 
 
 def custom_case(key, fields):
     """Resolve one local input. Never interpolate expected fields into the source."""
+    if key in SKILLS:
+        raise ValueError
     limits = {
         "extraction": {"note": 1200},
         "grounded": {"a": 600, "b": 600, "question": 240},

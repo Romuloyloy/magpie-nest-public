@@ -177,7 +177,7 @@ export function Configure({
 						))}
 					</select>
 				</label>
-				{direct && (
+				{(category.id === "grounded" || category.id === "extraction") && (
 					<label>
 						<input
 							type="checkbox"
@@ -399,7 +399,9 @@ export function Configure({
 						{category.version} ·{" "}
 						{category.id === "grounded"
 							? "Copy the shortest exact answer and cite A or B. If neither document answers the question, both fields must be null."
-							: "Extract item, current quantity and urgency. Missing values must be null. All three fields must match."}{" "}
+							: category.id !== "extraction"
+								? "Return one JSON field named answer. Its string must match exactly, including case and punctuation."
+								: "Extract item, current quantity and urgency. Missing values must be null. All three fields must match."}{" "}
 						Each model receives the same input.
 					</p>
 				) : (

@@ -19,7 +19,7 @@ function Models({ models }: { models: Catalog["models"] }) {
 	return (
 		<>
 			<p>
-				All profiles support the three categories in Workbench. Only IT triage
+				All profiles support all ten categories in Workbench. Only IT triage
 				offers runbooks. Browsing never loads or downloads a model.
 			</p>
 			<div className="lib-models">
@@ -156,7 +156,9 @@ function CaseDetail({ path, suite }: { path: string; suite: string }) {
 						? "Match the service, severity and decision to answer or abstain. Review the diagnosis, suggested check and citation support manually."
 						: suite === "grounded"
 							? "Match the exact phrase including units and the supporting document ID. If neither document answers the question, both fields must be null."
-							: "Match all three fields exactly. Missing information is null. Explicitly non-urgent means false."}
+							: suite !== "extraction"
+								? "Return one JSON field named answer with the exact string shown. Case and punctuation matter."
+								: "Match all three fields exactly. Missing information is null. Explicitly non-urgent means false."}
 				</p>
 			</section>
 		</>

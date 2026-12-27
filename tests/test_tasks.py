@@ -99,3 +99,25 @@ def test_custom_gold_never_sent(monkeypatch):
 def test_reject_custom(key, fields):
     with pytest.raises(ValueError):
         tasks.custom_case(key, fields)
+
+
+@pytest.mark.parametrize("key", list(tasks.SKILLS))
+def test_exact_cases(key):
+    suite = tasks.SUITES[key]
+    assert len(suite.CASES) == len({c["input"] for c in suite.CASES.values()}) == 6
+    with pytest.raises(ValueError):
+        tasks.custom_case(key, {"note": "unused"})
+    for case in suite.CASES.values():
+        text, gold = case["input"], case["expected"]
+        assert suite.prompt(text).endswith(text)
+        assert len(suite.prompt(text).encode()) + analysis.OUTPUT_CAP + 128 <= 4096
+        suite.validate(gold, text)
+        assert not suite.score(gold, gold)
+        wrong = {"answer": gold["answer"] + "!"}
+        suite.validate(wrong, text)
+        assert suite.score(wrong, gold)
+        for bad in [None, True, 1, [], "", " x", "x\n", "x" * 97]:
+            with pytest.raises(ValueError):
+                suite.validate({"answer": bad}, text)
+        with pytest.raises(ValueError):
+            suite.validate(dict(gold, extra=True), text)

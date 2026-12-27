@@ -1,7 +1,7 @@
 import os
 import pytest
 from fastapi.testclient import TestClient
-from backend import data, analysis, storage
+from backend import data, analysis, storage, tasks
 from backend.app import app, API
 
 pytestmark = pytest.mark.skipif(
@@ -485,7 +485,7 @@ def test_custom_cases(client):
     assert [t["incident"] for t in trials[:5]] == [t["incident"] for t in trials[5:]]
 
 
-@pytest.mark.parametrize("key", ["extraction", "grounded"])
+@pytest.mark.parametrize("key", list(tasks.SUITES))
 def test_direct_run(client, monkeypatch, key):
     monkeypatch.setattr(
         storage, "retrieve", lambda *a: pytest.fail("unexpected retrieval")
@@ -606,7 +606,7 @@ def test_library(client, monkeypatch):
     monkeypatch.setattr(analysis, "_ollama", lambda *_: pytest.fail("inference"))
     monkeypatch.setattr(storage, "retrieve", lambda *_: pytest.fail("retrieval"))
     suites = client.get("catalog").json()["case_suites"]
-    assert sum(len(s["cases"]) for s in suites) == 52
+    assert sum(len(s["cases"]) for s in suites) == 94
     for suite in suites:
         for c in suite["cases"]:
             url = f"library/{suite['id']}/{c['id']}"

@@ -7,6 +7,9 @@ it("explains each path and opens local setup without launching a run", () => {
   for (const name of ["IT incident triage", "Structured data extraction", "Grounded document Q&A"]) {
     expect(screen.getByRole("heading", { name })).toBeTruthy();
   }
+  for (const label of ["Quantity reasoning","Calendar calculations","Dependency planning","Logical inference","Program tracing","Table analysis","Text transformations"]) {
+    expect(screen.getByText(label)).toBeTruthy();
+  }
   expect(screen.getAllByRole("listitem")).toHaveLength(6);
   expect(screen.getByText(/answer key stays outside/)).toBeTruthy();
   const setup = screen.getByText("Start the local stack");

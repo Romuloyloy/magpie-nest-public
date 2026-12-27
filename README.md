@@ -1,11 +1,11 @@
 # Yellow Magpie Nest
 
-Compare local models on synthetic IT incidents, structured data extraction and grounded document Q&A. In the IT workflow, review incidents on your own machine. Generate a ticket with a timeline, metric and log, inspect an Ollama diagnosis alongside versioned runbook excerpts, then mark the report reviewed. When evidence is missing or contradictory, the service explains why it abstained. Nothing in a report executes commands.
+Compare local models on [ten synthetic benchmarks](docs/V3.2.md). In the IT workflow, review incidents on your own machine. Generate a ticket with a timeline, metric and log, inspect an Ollama diagnosis alongside versioned runbook excerpts, then mark the report reviewed. When evidence is missing or contradictory, the service explains why it abstained. Nothing in a report executes commands.
 
 ## Explore the workspace
 
 - **Workbench** starts comparisons and holds locally saved runs. Switching pages keeps your current setup until you reload.
-- **Library** lets you filter 52 built-in examples and inspect inputs, answer keys and available IT guides. Switch to **Models** to check installed tags, quantization, sources and licenses. Browsing never starts inference.
+- **Library** lets you filter 94 built-in examples and inspect inputs, answer keys and available IT guides. Switch to **Models** to check installed tags, quantization, sources and licenses. Browsing never starts inference.
 - **Pipeline & Project** explains retrieval, prompts, validation and grading. Expand the setup and development notes for deployment and testing details.
 
 The original IT screens remain under the footer links [Saved incidents](http://localhost:8040/#incidents) and [Frozen evaluation](http://localhost:8040/#evaluation). The archive is separate from Workbench history.

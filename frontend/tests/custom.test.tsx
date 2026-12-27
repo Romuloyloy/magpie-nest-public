@@ -8,7 +8,7 @@ import type { Catalog } from "../src/api";
 
 afterEach(cleanup);
 const catalog = {
-	case_suites: ["grounded", "extraction"].map((id) => ({
+	case_suites: ["grounded", "extraction", "logic"].map((id) => ({
 		id,
 		label: id,
 		version: id + "-v1",
@@ -120,4 +120,20 @@ it("separates missing extraction values from ungraded input", () => {
 		urgent: false,
 	});
 	expect(customError({ note: "中".repeat(801) })).toBeTruthy();
+});
+
+it("clears custom fields when switching to fixed reasoning cases", () => {
+	render(<Editor />);
+	fireEvent.click(screen.getByLabelText("Custom case"));
+	edit(/Benchmark category/, "logic");
+	expect(screen.queryByLabelText("Custom case")).toBeNull();
+	expect(screen.getByText(/string must match exactly/)).toBeTruthy();
+	expect(wire()).toMatchObject({
+		suite_id: "logic",
+		prompt_version: "logic-v1",
+		cases: [{ id: "preset", seed: 0 }],
+		models: ["4b"],
+	});
+	expect(wire()).not.toHaveProperty("custom_input");
+	expect(wire()).not.toHaveProperty("retrieval");
 });
