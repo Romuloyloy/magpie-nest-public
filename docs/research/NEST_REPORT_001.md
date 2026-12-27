@@ -22,7 +22,15 @@ The corpus contains 390 ordered chunks from tracked Python, TS/TSX, Markdown, SQ
 
 ### Primary evidence ranks
 
-Dash means the anchor chunk was outside the top five. The source column gives the independently reviewed span. [Safe measurements](results.json) contain paths, spans, timings and bytes for all 30 lists.
+**Which search method finds the code needed to answer a technical question within five excerpts?**
+
+- **A** uses ordinary keyword search over the text.
+- **B** adds symbol-aware search for code definitions and references.
+- **C** combines keyword search with locally generated neural embeddings to find similar meanings.
+
+Each method returns five excerpts per question. Before the experiment, we chose a primary source passage for each question. The number gives its position in the results (1 = first, 2 = second). A dash means it was outside the top five. This measures retrieval only. We did not grade model answers here.
+
+[Safe measurements](results.json) contain paths, spans, timings and bytes for all 30 lists.
 
 | Question | Primary source | A | B | C |
 |---|---|---:|---:|---:|
