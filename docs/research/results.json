@@ -1,0 +1,551 @@
+{
+  "chunks": 390,
+  "index_seconds": {
+    "source": 1.499227600012091,
+    "fts": 0.02405920000455808,
+    "symbols": 0.05519689999346156,
+    "semantic": 17.22571610000159
+  },
+  "results": [
+    {
+      "question": 1,
+      "method": "A",
+      "ms": [
+        0.368,
+        0.218,
+        0.299,
+        0.255
+      ],
+      "bytes": 4306,
+      "refs": [
+        "backend/registry.py:113-132",
+        "frontend/src/api.ts:57-84",
+        "backend/workbench.py:309-336",
+        "frontend/src/experiment.ts:1-28",
+        "frontend/src/Library.tsx:1-28"
+      ]
+    },
+    {
+      "question": 1,
+      "method": "B",
+      "ms": [
+        1.173,
+        1.127,
+        1.021,
+        1.072
+      ],
+      "bytes": 3872,
+      "refs": [
+        "frontend/src/api.ts:57-84",
+        "backend/registry.py:113-132",
+        "frontend/src/experiment.ts:1-28",
+        "frontend/src/Library.tsx:1-28",
+        "frontend/src/Library.tsx:197-224"
+      ]
+    },
+    {
+      "question": 1,
+      "method": "C",
+      "ms": [
+        3.611,
+        3.177,
+        2.914,
+        2.993
+      ],
+      "bytes": 4707,
+      "refs": [
+        "backend/registry.py:113-132",
+        "docs/V3.md:39-50",
+        "tests/test_registry.py:85-103",
+        "backend/registry.py:1-28",
+        "frontend/src/api.ts:57-84"
+      ]
+    },
+    {
+      "question": 2,
+      "method": "A",
+      "ms": [
+        0.172,
+        0.154,
+        0.137,
+        0.132
+      ],
+      "bytes": 7569,
+      "refs": [
+        "README.md:21-37",
+        "docs/V2.md:19-23",
+        "frontend/src/Workbench.tsx:281-308",
+        "docs/PROMPTS.md:27-35",
+        "frontend/tests/dashboard.test.tsx:29-56"
+      ]
+    },
+    {
+      "question": 2,
+      "method": "B",
+      "ms": [
+        0.902,
+        0.832,
+        0.967,
+        0.916
+      ],
+      "bytes": 7569,
+      "refs": [
+        "README.md:21-37",
+        "docs/V2.md:19-23",
+        "frontend/src/Workbench.tsx:281-308",
+        "docs/PROMPTS.md:27-35",
+        "frontend/tests/dashboard.test.tsx:29-56"
+      ]
+    },
+    {
+      "question": 2,
+      "method": "C",
+      "ms": [
+        3.242,
+        2.575,
+        2.521,
+        3.015
+      ],
+      "bytes": 7218,
+      "refs": [
+        "frontend/src/Workbench.tsx:281-308",
+        "README.md:21-37",
+        "docs/SPEC.md:22-31",
+        "docs/PROMPTS.md:27-35",
+        "tests/test_scoring.py:57-71"
+      ]
+    },
+    {
+      "question": 3,
+      "method": "A",
+      "ms": [
+        0.226,
+        0.167,
+        0.222,
+        0.18
+      ],
+      "bytes": 8583,
+      "refs": [
+        "docs/ARCHITECTURE.md:1-13",
+        "backend/data.py:85-112",
+        "README.md:48-65",
+        "frontend/tests/dashboard.test.tsx:197-223",
+        "frontend/src/Pipeline.tsx:1-28"
+      ]
+    },
+    {
+      "question": 3,
+      "method": "B",
+      "ms": [
+        1.044,
+        1.052,
+        1.088,
+        0.958
+      ],
+      "bytes": 7600,
+      "refs": [
+        "docs/ARCHITECTURE.md:1-13",
+        "backend/data.py:85-112",
+        "README.md:48-65",
+        "frontend/tests/dashboard.test.tsx:197-223",
+        "backend/workbench.py:253-280"
+      ]
+    },
+    {
+      "question": 3,
+      "method": "C",
+      "ms": [
+        3.541,
+        3.141,
+        2.972,
+        3.24
+      ],
+      "bytes": 7974,
+      "refs": [
+        "frontend/src/Pipeline.tsx:1-28",
+        "docs/ARCHITECTURE.md:1-13",
+        "tests/test_data.py:1-28",
+        "README.md:66-84",
+        "backend/analysis.py:449-476"
+      ]
+    },
+    {
+      "question": 4,
+      "method": "A",
+      "ms": [
+        0.227,
+        0.186,
+        0.173,
+        0.251
+      ],
+      "bytes": 5114,
+      "refs": [
+        "tests/test_grounded.py:1-28",
+        "tests/test_grounded.py:29-53",
+        "frontend/tests/custom.test.tsx:57-84",
+        "docs/V3.md:51-64",
+        "frontend/src/CustomCase.tsx:169-196"
+      ]
+    },
+    {
+      "question": 4,
+      "method": "B",
+      "ms": [
+        1.478,
+        1.243,
+        1.067,
+        1.087
+      ],
+      "bytes": 4149,
+      "refs": [
+        "frontend/src/CustomCase.tsx:1-28",
+        "tests/test_grounded.py:1-28",
+        "frontend/src/experiment.ts:57-84",
+        "tests/test_grounded.py:29-53",
+        "frontend/src/CustomCase.tsx:253-277"
+      ]
+    },
+    {
+      "question": 4,
+      "method": "C",
+      "ms": [
+        3.354,
+        2.95,
+        3.126,
+        2.894
+      ],
+      "bytes": 6508,
+      "refs": [
+        "tests/test_grounded.py:1-28",
+        "README.md:21-37",
+        "tests/test_grounded.py:29-53",
+        "frontend/src/Pipeline.tsx:29-56",
+        "backend/tasks.py:29-56"
+      ]
+    },
+    {
+      "question": 5,
+      "method": "A",
+      "ms": [
+        0.251,
+        0.212,
+        0.204,
+        0.198
+      ],
+      "bytes": 4163,
+      "refs": [
+        "runbooks/operations.md:85-112",
+        "frontend/src/Workbench.tsx:1-28",
+        "frontend/tests/custom.test.tsx:1-28",
+        "frontend/tests/workbench.test.tsx:1-28",
+        "frontend/src/Setup.tsx:1-28"
+      ]
+    },
+    {
+      "question": 5,
+      "method": "B",
+      "ms": [
+        1.022,
+        0.978,
+        1.046,
+        0.907
+      ],
+      "bytes": 4132,
+      "refs": [
+        "frontend/src/Workbench.tsx:1-28",
+        "frontend/tests/custom.test.tsx:1-28",
+        "frontend/tests/custom.test.tsx:57-84",
+        "frontend/src/Setup.tsx:1-28",
+        "frontend/src/Workbench.tsx:421-448"
+      ]
+    },
+    {
+      "question": 5,
+      "method": "C",
+      "ms": [
+        3.247,
+        2.941,
+        2.939,
+        2.993
+      ],
+      "bytes": 3479,
+      "refs": [
+        "frontend/tests/custom.test.tsx:1-28",
+        "frontend/tests/workbench.test.tsx:1-28",
+        "frontend/src/Workbench.tsx:1-28",
+        "frontend/src/Workbench.tsx:617-644",
+        "frontend/src/experiment.ts:141-168"
+      ]
+    },
+    {
+      "question": 6,
+      "method": "A",
+      "ms": [
+        0.124,
+        0.094,
+        0.09,
+        0.098
+      ],
+      "bytes": 5479,
+      "refs": [
+        "scripts/stack.py:1-18",
+        "README.md:85-106",
+        "scripts/verify.py:57-84",
+        "scripts/measure.py:1-28",
+        "frontend/src/Pipeline.tsx:57-69"
+      ]
+    },
+    {
+      "question": 6,
+      "method": "B",
+      "ms": [
+        0.807,
+        0.751,
+        0.73,
+        0.73
+      ],
+      "bytes": 5479,
+      "refs": [
+        "scripts/stack.py:1-18",
+        "README.md:85-106",
+        "frontend/src/Pipeline.tsx:57-69",
+        "scripts/verify.py:57-84",
+        "scripts/measure.py:1-28"
+      ]
+    },
+    {
+      "question": 6,
+      "method": "C",
+      "ms": [
+        2.973,
+        3.315,
+        2.999,
+        3.115
+      ],
+      "bytes": 6772,
+      "refs": [
+        "scripts/stack.py:1-18",
+        "README.md:85-106",
+        "docs/EVALUATION.md:1-28",
+        "scripts/measure.py:1-28",
+        "frontend/src/Pipeline.tsx:57-69"
+      ]
+    },
+    {
+      "question": 7,
+      "method": "A",
+      "ms": [
+        0.122,
+        0.082,
+        0.078,
+        0.075
+      ],
+      "bytes": 5317,
+      "refs": [
+        "scripts/check_project.py:29-54",
+        ".github/workflows/ci.yml:1-28",
+        "docs/DELIVERY.md:1-11",
+        "scripts/verify.py:1-28",
+        "docs/WORKFLOW.md:31-37"
+      ]
+    },
+    {
+      "question": 7,
+      "method": "B",
+      "ms": [
+        0.867,
+        0.753,
+        0.728,
+        0.719
+      ],
+      "bytes": 5038,
+      "refs": [
+        "scripts/check_project.py:29-54",
+        ".github/workflows/ci.yml:1-28",
+        "docs/DELIVERY.md:1-11",
+        "scripts/verify.py:1-28",
+        "scripts/test_verify.py:1-28"
+      ]
+    },
+    {
+      "question": 7,
+      "method": "C",
+      "ms": [
+        3.312,
+        2.836,
+        2.878,
+        2.777
+      ],
+      "bytes": 5317,
+      "refs": [
+        "scripts/check_project.py:29-54",
+        ".github/workflows/ci.yml:1-28",
+        "docs/DELIVERY.md:1-11",
+        "docs/WORKFLOW.md:31-37",
+        "scripts/verify.py:1-28"
+      ]
+    },
+    {
+      "question": 8,
+      "method": "A",
+      "ms": [
+        0.162,
+        0.125,
+        0.114,
+        0.122
+      ],
+      "bytes": 7265,
+      "refs": [
+        "frontend/src/Inspect.tsx:85-112",
+        "README.md:66-84",
+        "docs/PROMPTS.md:1-26",
+        "frontend/src/Workbench.tsx:533-560",
+        "docs/DELIVERY.md:1-11"
+      ]
+    },
+    {
+      "question": 8,
+      "method": "B",
+      "ms": [
+        0.847,
+        0.783,
+        0.793,
+        0.79
+      ],
+      "bytes": 6554,
+      "refs": [
+        "frontend/src/Inspect.tsx:85-112",
+        "README.md:66-84",
+        "frontend/tests/custom.test.tsx:57-84",
+        "docs/PROMPTS.md:1-26",
+        "frontend/tests/dashboard.test.tsx:141-168"
+      ]
+    },
+    {
+      "question": 8,
+      "method": "C",
+      "ms": [
+        2.659,
+        2.423,
+        3.045,
+        2.515
+      ],
+      "bytes": 7688,
+      "refs": [
+        "README.md:66-84",
+        "frontend/src/Workbench.tsx:617-644",
+        "frontend/src/Workbench.tsx:533-560",
+        "docs/V2.md:24-32",
+        "docs/EVALUATION.md:1-28"
+      ]
+    },
+    {
+      "question": 9,
+      "method": "A",
+      "ms": [
+        0.282,
+        0.252,
+        0.234,
+        0.229
+      ],
+      "bytes": 6338,
+      "refs": [
+        "frontend/tests/custom.test.tsx:85-109",
+        "tests/test_tasks.py:57-84",
+        "backend/extraction.py:1-28",
+        "README.md:1-20",
+        "tests/test_tasks.py:29-56"
+      ]
+    },
+    {
+      "question": 9,
+      "method": "B",
+      "ms": [
+        1.093,
+        1.208,
+        0.989,
+        0.957
+      ],
+      "bytes": 5360,
+      "refs": [
+        "frontend/tests/custom.test.tsx:85-109",
+        "tests/test_tasks.py:57-84",
+        "backend/extraction.py:1-28",
+        "tests/test_tasks.py:29-56",
+        "backend/extraction.py:57-82"
+      ]
+    },
+    {
+      "question": 9,
+      "method": "C",
+      "ms": [
+        3.33,
+        3.151,
+        2.934,
+        3.003
+      ],
+      "bytes": 7174,
+      "refs": [
+        "backend/extraction.py:1-28",
+        "frontend/tests/custom.test.tsx:85-109",
+        "frontend/src/Pipeline.tsx:29-56",
+        "backend/extraction.py:57-82",
+        "README.md:21-37"
+      ]
+    },
+    {
+      "question": 10,
+      "method": "A",
+      "ms": [
+        0.155,
+        0.126,
+        0.121,
+        0.116
+      ],
+      "bytes": 7503,
+      "refs": [
+        "frontend/src/Pipeline.tsx:57-69",
+        "docs/WORKFLOW.md:1-15",
+        "README.md:107-125",
+        "docs/DELIVERY.md:1-11",
+        "tests/test_api.py:1-28"
+      ]
+    },
+    {
+      "question": 10,
+      "method": "B",
+      "ms": [
+        0.871,
+        0.786,
+        0.79,
+        0.768
+      ],
+      "bytes": 7503,
+      "refs": [
+        "frontend/src/Pipeline.tsx:57-69",
+        "docs/WORKFLOW.md:1-15",
+        "README.md:107-125",
+        "docs/DELIVERY.md:1-11",
+        "tests/test_api.py:1-28"
+      ]
+    },
+    {
+      "question": 10,
+      "method": "C",
+      "ms": [
+        4.184,
+        3.755,
+        4.027,
+        3.096
+      ],
+      "bytes": 7566,
+      "refs": [
+        "backend/app.py:1-28",
+        "docs/TASKS.md:1-19",
+        "docs/WORKFLOW.md:31-37",
+        "docs/TASKS.md:20-32",
+        "docs/DELIVERY.md:1-11"
+      ]
+    }
+  ]
+}
