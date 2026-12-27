@@ -118,6 +118,7 @@ To make an import file, run `python -c "import json,pathlib; from backend.data i
 
 ## Evidence and limits
 
+- [Nest Reports](docs/RESEARCH.md) collects engineering experiments and reproduction files.
 - [Results](docs/RESULTS.md) records bounded local comparisons and failure analysis. [Evaluation](docs/EVALUATION.md) describes the scoring protocol.
 - [Fixtures](fixtures/README.md) explains the 24 development and 16 held-out variants. These have a single candidate service and explicit impact language.
 - [API](docs/SPEC.md), [architecture](docs/ARCHITECTURE.md), [task log](docs/TASKS.md) and [delivery](docs/DELIVERY.md) explain how the pieces fit. Machine-readable OpenAPI is available at `/openapi.json`.
