@@ -1,13 +1,12 @@
 # Yellow Magpie Nest contributor map
 
-The MVP passed design review. Obtain human approval before deployment or public release. Read [SPEC](docs/SPEC.md) first. It governs shared behavior. Follow [ARCHITECTURE](docs/ARCHITECTURE.md), [TASKS](docs/TASKS.md) and [EVALUATION](docs/EVALUATION.md) for boundaries, ownership and gates.
+One outcome, one branch, one implementer. Start with the user's acceptance example and exclusions. Check `git status -sb`, then `git grep -n -F "symbol" -- backend tests` or scope to `frontend`. Read matching code and its nearest test. Open only relevant references.
 
-The integrator owns shared contracts. Approve contracts before parallel work. Use isolated Git worktrees or explicitly authorized disjoint file ownership, stay within assigned files and return contract changes to the integrator. Require independent QA before release. Never publish without authorization.
+- Shared behavior: [SPEC](docs/SPEC.md), [architecture](docs/ARCHITECTURE.md). The integrator owns contracts. Get human design review for breaking changes or new scope.
+- Workbench: [V2](docs/V2.md), then relevant [V3](docs/V3.md) overrides for models, cases and suites.
+- Grading or prompts: [evaluation](docs/EVALUATION.md), [prompts](docs/PROMPTS.md). Keep gold out of inference and frozen results intact.
+- [Task and handoff guide](docs/WORKFLOW.md) for decisions, review and cost checks. [Delivery](docs/DELIVERY.md) for CI and release.
 
-Use fictional fixtures and placeholders only. Exclude personal identifiers, computer and user names, IP addresses, absolute local paths, credentials, personal logs, private repository details, third-party app data and identifying screenshots from every file, result and capture. Only hardware specs and anonymous measurements may describe the host. Ignore local settings and raw outputs. Review artifacts manually as well as scanning for secrets.
+Run the nearest test first. Python example: `python -m pytest -q tests/test_registry.py`. Frontend: `npm test` in `frontend`. See [developer checks](README.md#developer-checks) for setup. Stage only intended paths, run `git diff --cached --check` and `python scripts/check_project.py`, inspect the staged diff and public commit identity. Report failures and missing evidence. Require green CI and human merge approval. Require independent QA and explicit approval before deployment or release.
 
-Keep runtime local and advisory. Never execute suggested actions. Report checks actually run, failures and gaps. Separate fake tests from measured inference.
-
-For V2 work read [Workbench contracts and assignments](docs/V2.md) before changing shared behavior.
-
-For V3 model and retrieval work, read [registry contracts](docs/V3.md) first. These supersede V2 model selection only.
+Use synthetic data only. Keep personal identifiers, host and user names, IPs, local paths, secrets, private links, third-party data, saved inputs, logs and identifying captures out of files, prompts, commits and PRs. Only anonymous hardware measurements may describe the host. Keep runtime local and advisory. Never execute model suggestions. Separate fake checks from measured inference.

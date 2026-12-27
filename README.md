@@ -110,6 +110,8 @@ Stop with `python scripts/stack.py gpu stop`. Resume with `python scripts/stack.
 
 ## Developer checks
 
+[Direct one AI-assisted change](docs/WORKFLOW.md) with a short brief and review the evidence.
+
 Use a clean Python environment with `python -m pip install -r requirements.txt`. Run `ruff check backend benchmarks scripts tests` and `python -m pytest -q`. Database tests skip unless using a disposable database. In `frontend`, run `npm ci --ignore-scripts --no-audit --no-fund`, `npm run lint`, `npm test` and `npm run build`. CI also exercises the production image with disposable pgvector. Use `python scripts/check_project.py` on staged changes.
 
 To make an import file, run `python -c "import json,pathlib; from backend.data import generate; pathlib.Path('example.json').write_text(json.dumps(generate('media', 7001)))"` and select it in the dashboard. Only canonical synthetic records are accepted. Never import operational or personal logs.
