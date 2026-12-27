@@ -398,7 +398,7 @@ export function Configure({
 					<p>
 						{category.version} ·{" "}
 						{category.id === "grounded"
-							? "Copy the shortest exact answer and cite A or B. If neither document answers the question, both fields must be null."
+							? "Copy whole words including units, counted nouns and essential modifiers. Cite A or B. If neither document answers the question, both fields must be null."
 							: category.id !== "extraction"
 								? "Return one JSON field named answer. Its string must match exactly, including case and punctuation."
 								: "Extract item, current quantity and urgency. Missing values must be null. All three fields must match."}{" "}
@@ -424,12 +424,23 @@ export function Configure({
 							>
 								<option value="triage-v2">triage-v2 (original)</option>
 								<option value="triage-v3">triage-v3 (experimental)</option>
+								<option value="triage-v4">
+									triage-v4 (impact labels hidden)
+								</option>
 							</select>
 						</label>
 						<small id="prompt-help">
-							One version applies to every trial. V3 explicitly asks for a cited
-							recommendation whenever the model answers. Validation stays the
-							same.
+							One version applies to every trial. Classification requires ticket
+							citations for known fields. V3 and V4 explicitly ask for a cited
+							recommendation whenever the model answers.
+							{setup.prompt_version === "triage-v4" && (
+								<>
+									{" "}
+									The preview shows the original ticket. V4 removes the opening
+									impact label before inference. The service tag alone does not
+									prove impact. Fake mode only looks for delays.
+								</>
+							)}
 							{setup.prompt_version === "triage-v3" && (
 								<>
 									{" "}

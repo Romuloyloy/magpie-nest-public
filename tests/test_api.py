@@ -153,7 +153,7 @@ def test_frozen_run_and_legacy_rename(client, monkeypatch):
     original = client.get(path).json()
     assert original["snapshot_version"] == 1
     assert original["benchmark_version"] == "workbench-v1"
-    assert original["scorer_version"] == "it-triage-v1"
+    assert original["scorer_version"] == "it-triage-v2"
     assert original["retrieval_version"] == "pgvector-cosine-v1"
     assert original["retrieval_top_k"] == 2
     assert all(p["digest"] is None for p in original["profiles"])
@@ -507,6 +507,11 @@ def test_direct_run(client, monkeypatch, key):
     for patch in (
         dict(retrieval=[True]),
         dict(prompt_version="triage-v3"),
+        dict(
+            prompt_version=key + "-v1"
+            if category["version"].endswith("-v2")
+            else key + "-v0"
+        ),
         dict(cases=[dict(id="checkout-0", seed=0)]),
     ):
         assert client.post("runs", json=plan | patch).status_code == 422
@@ -567,7 +572,7 @@ def test_custom_input(client, suite, fields, verdict):
         scenario=suite,
         seed=0,
         models=["4b", "8b"],
-        prompt_version=suite + "-v1",
+        prompt_version=tasks.SUITES[suite].VERSION,
         cases=[dict(id="custom", seed=0)],
         custom_input=fields,
     )

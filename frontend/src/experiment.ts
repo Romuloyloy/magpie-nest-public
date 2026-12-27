@@ -16,7 +16,7 @@ export function armLabel(arm: string, profiles: Profile[]) {
 export function usable(p?: Profile) {
 	return p?.status === "installed" || p?.status === "fake";
 }
-export function copySetup(run: Entry): Setup {
+export function copySetup(run: Entry, currentVersion?: string): Setup {
 	const { suite, scenario, seed, arms, cases, suite_id } = run;
 	const models = [...new Set(arms.map(modelId))];
 	const retrieval = [...new Set(arms.map((a) => !diagnostic(a)))];
@@ -27,7 +27,7 @@ export function copySetup(run: Entry): Setup {
 		suite,
 		scenario,
 		seed,
-		prompt_version: run.prompt_version ?? "triage-v2",
+		prompt_version: currentVersion ?? run.prompt_version ?? "triage-v2",
 		models,
 		retrieval,
 		legacy: arms.length === models.length * retrieval.length ? undefined : arms,

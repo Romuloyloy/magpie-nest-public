@@ -187,29 +187,34 @@ it("previews evidence, posts only matched settings and separates grading from mo
 		fetch.mock.calls.filter(([, init]) => init.method === "POST"),
 	).toHaveLength(1);
 });
-it("opts into v3 across both trials and restores the saved prompt on copy", async () => {
-	const fetch = mount(false, "triage-v3");
-	await screen.findByText("Count connections");
-	const picker = screen.getByLabelText<HTMLSelectElement>("Prompt version");
-	expect(picker.value).toBe("triage-v2");
-	fireEvent.change(picker, { target: { value: "triage-v3" } });
-	fireEvent.click(screen.getByLabelText("Local 4b"));
-	click(/Start run/);
-	await screen.findByText(/Pool exhausted/);
-	const post = fetch.mock.calls.find(([, init]) => init.method === "POST");
-	expect(JSON.parse(String(post?.[1].body))).toMatchObject({
-		models: ["4b", "8b"],
-		retrieval: [true],
-		prompt_version: "triage-v3",
-	});
-	expect(screen.getAllByText("Prompt setting triage-v3")).toHaveLength(2);
-	expect(
-		screen.getByRole("button", { name: /completed .*triage-v3/ }),
-	).toBeTruthy();
-	fireEvent.change(picker, { target: { value: "triage-v2" } });
-	click(/Copy setup/);
-	expect(picker.value).toBe("triage-v3");
-});
+it.each(["triage-v3", "triage-v4"])(
+	"opts into %s across both trials and restores the saved prompt on copy",
+	async (version) => {
+		const fetch = mount(false, version);
+		await screen.findByText("Count connections");
+		const picker = screen.getByLabelText<HTMLSelectElement>("Prompt version");
+		expect(picker.value).toBe("triage-v2");
+		fireEvent.change(picker, { target: { value: version } });
+		fireEvent.click(screen.getByLabelText("Local 4b"));
+		click(/Start run/);
+		await screen.findByText(/Pool exhausted/);
+		const post = fetch.mock.calls.find(([, init]) => init.method === "POST");
+		expect(JSON.parse(String(post?.[1].body))).toMatchObject({
+			models: ["4b", "8b"],
+			retrieval: [true],
+			prompt_version: version,
+		});
+		expect(screen.getAllByText("Prompt setting " + version)).toHaveLength(2);
+		expect(
+			screen.getByRole("button", {
+				name: new RegExp("completed .*" + version),
+			}),
+		).toBeTruthy();
+		fireEvent.change(picker, { target: { value: "triage-v2" } });
+		click(/Copy setup/);
+		expect(picker.value).toBe(version);
+	},
+);
 it("loads three randomized previews without starting a job", async () => {
 	const fetch = mount();
 	await screen.findByText("Sale starts");

@@ -44,14 +44,14 @@ class Skill:
         return "" if value == expected else "Answer differs from the exact reference."
 
 
-def category(key, label, instruction, placeholder, rows):
+def category(key, label, instruction, placeholder, rows, *, version=1):
     cases = {
         title.lower().replace(" ", "-"): dict(
             title=title, input=f"{instruction}\n{problem}", expected={"answer": answer}
         )
         for title, problem, answer in rows
     }
-    return Skill(label, key + "-v1", cases, placeholder)
+    return Skill(label, f"{key}-v{version}", cases, placeholder)
 
 
 SKILLS = {
@@ -182,7 +182,11 @@ SKILLS = {
         "0",
         [
             ("Swap trap", "a=3; b=8; a=b; b=a; print(a+b)", "16"),
-            ("Loop order", "x=1; for n in [2,3,4] in order do {x=n-x}; print(x)", "2"),
+            (
+                "Loop order",
+                "x=1; for n in [2,3,4,6] in order do {x=n-x}; print(x)",
+                "4",
+            ),
             (
                 "Skipping",
                 "s=0; for n in [2,7,4,9] in order do {if n>6 then skip to next iteration; s=s+n}; print(s)",
@@ -204,6 +208,7 @@ SKILLS = {
                 "16",
             ),
         ],
+        version=2,
     ),
     "tables": category(
         "tables",
@@ -238,10 +243,11 @@ SKILLS = {
             ),
             (
                 "Filtered sum",
-                "A/X/10,B/Y/4,B/Z/3,C/Z/6,C/X/1. Ignoring X rows, which site has the largest total?",
-                "B",
+                "A/X/10,C/Y/4,C/Z/3,B/Z/6,B/X/1. Ignoring X rows, which site has the largest total?",
+                "C",
             ),
         ],
+        version=2,
     ),
     "editing": category(
         "editing",

@@ -123,6 +123,7 @@ class AnalysisTests(unittest.TestCase):
             {"reviewed": True},
             {"affected_service": "other"},
             {"severity": "unknown"},
+            {"classification_sources": ["E1"]},
             {"classification_sources": ["R1"]},
             {"classification_sources": []},
             {"diagnosis": {"text": "Bad", "citations": ["E1", "invalid"]}},

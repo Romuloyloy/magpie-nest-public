@@ -33,7 +33,12 @@ function answerError(input: CustomInput) {
 		if (!answer) return "Enter an answer or choose a different grading option.";
 		if (!/^[a-zA-Z0-9 ]{1,64}$/.test(answer))
 			return "Use only letters A-Z, digits and spaces.";
-		if (!(citation === "A" ? data.a : data.b).includes(answer))
+		// The allowlist above excludes regex metacharacters.
+		const phrase = new RegExp(
+			`(?<![\\p{L}\\p{N}_])${answer}(?![\\p{L}\\p{N}_])`,
+			"u",
+		);
+		if (!phrase.test(citation === "A" ? data.a : data.b))
 			return `Copy the exact wording from document ${citation}, including capitalization, or change the citation.`;
 	}
 }

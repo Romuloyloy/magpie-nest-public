@@ -3,7 +3,7 @@
 import re
 
 LABEL = "Grounded document Q&A"
-VERSION = "grounded-v1"
+VERSION = "grounded-v2"
 
 
 def _case(title, question, a, b, answer=None, citation=None):
@@ -75,9 +75,16 @@ SCHEMA = {
 def prompt(text: str) -> str:
     return (
         "Use only documents A and B. Return JSON with answer and citation. "
-        "Copy the shortest exact answer phrase including any units, preserving "
-        "case and omitting punctuation. Cite its supporting document as A or B. "
+        "Copy the shortest exact phrase that answers the question. Use whole words, including units, counted nouns and required modifiers. Preserve "
+        "case and omit punctuation. Cite its supporting document as A or B. "
         "If neither document states the answer, set both fields to null.\n" + text
+    )
+
+
+def contains_phrase(document: str, answer: str) -> bool:
+    """Only complete words can support a reference or response."""
+    return answer == answer.strip() and bool(
+        re.search(r"(?<!\w)" + re.escape(answer) + r"(?!\w)", document)
     )
 
 
@@ -95,8 +102,10 @@ def validate(value: object, text: str) -> None:
     documents = [
         line[4:] for line in text.splitlines() if line.startswith(("[A] ", "[B] "))
     ]
-    if not answer.strip() or not any(answer in doc for doc in documents):
-        raise ValueError("Copy an exact phrase from one of the two documents.")
+    if not answer.strip() or not any(contains_phrase(doc, answer) for doc in documents):
+        raise ValueError(
+            "Copy an exact whole-word phrase from one of the two documents."
+        )
 
 
 def score(value: dict, expected: dict) -> str:

@@ -336,6 +336,19 @@ export function Actual({
 							</h4>
 							<p>{report.recommendation.text}</p>
 							{cites(report.recommendation.citations)}
+							{!diagnostic(arm) &&
+								typeof trial.expected?.chunk_id === "string" &&
+								trial.expected.chunk_id && (
+									<small>
+										Reference section {trial.expected.chunk_id}{" "}
+										{report.recommendation.citations.includes(
+											trial.expected.chunk_id,
+										)
+											? "cited"
+											: "not cited"}
+										. This does not affect the classification score.
+									</small>
+								)}
 						</>
 					)}
 				</>
@@ -430,6 +443,9 @@ function Comparison({ run, catalog }: { run: Run; catalog: Catalog }) {
 								"Guard",
 								"Fake",
 								"Pass",
+								"Ollama passes",
+								"Guard passes",
+								"Fake passes",
 								"Fail",
 								"Invalid",
 								"Timeout",
@@ -469,6 +485,18 @@ function Comparison({ run, catalog }: { run: Run; catalog: Catalog }) {
 										<td>{m.guard}</td>
 										<td>{m.fake}</td>
 										<td>{m.pass}</td>
+										{["ollama", "guard", "fake"].map((mode) => (
+											<td key={mode}>
+												{
+													run.trials.filter(
+														(t) =>
+															t.arm === a &&
+															t.grade?.verdict === "pass" &&
+															t.report?.inspection?.mode === mode,
+													).length
+												}
+											</td>
+										))}
 										<td>{m.fail}</td>
 										<td>{m.invalid}</td>
 										<td>{m.timeout}</td>
@@ -587,6 +615,9 @@ export function Workbench({
 	});
 	const [history, list] = useState<Entry[]>([]);
 	const [run, show] = useState<Run>();
+	const currentVersion = catalog.case_suites.find(
+		(s) => s.id === run?.suite_id,
+	)?.version;
 	const [selected, select] = useState("");
 	const [busy, wait] = useState(true);
 	const [error, warn] = useState("");
@@ -760,11 +791,14 @@ export function Workbench({
 								type="button"
 								className="secondary"
 								onClick={() => {
-									set(copySetup(run));
+									set(copySetup(run, currentVersion));
 									setupBox.current?.focus();
 								}}
 							>
 								Copy setup to new run
+								{currentVersion &&
+									currentVersion !== run.prompt_version &&
+									` using ${currentVersion}`}
 							</button>
 						</div>
 						<small>

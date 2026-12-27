@@ -41,9 +41,8 @@ def custom_case(key, fields):
         expected = fields["expected"]
         SUITES[key].validate(expected, text)
         if key == "grounded" and expected["answer"] is not None:
-            if (
-                expected["answer"].strip() != expected["answer"]
-                or expected["answer"] not in fields[expected["citation"].lower()]
+            if not grounded.contains_phrase(
+                fields[expected["citation"].lower()], expected["answer"]
             ):
                 raise ValueError
     return dict(

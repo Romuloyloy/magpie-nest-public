@@ -70,6 +70,15 @@ def test_custom_gold_never_sent(monkeypatch):
 @pytest.mark.parametrize(
     "key,fields",
     [
+        (
+            "grounded",
+            dict(
+                a="30 days",
+                b="0 days",
+                question="How long?",
+                expected=dict(answer="0 days", citation="A"),
+            ),
+        ),
         ("extraction", dict(note="a" * 1201)),
         ("extraction", dict(note="x", expected=None)),
         (
@@ -121,3 +130,46 @@ def test_exact_cases(key):
                 suite.validate({"answer": bad}, text)
         with pytest.raises(ValueError):
             suite.validate(dict(gold, extra=True), text)
+
+
+# Independent review answers in display order. Changing a fixture requires
+# re-solving the problem and checking whether the suite version must change.
+@pytest.mark.parametrize(
+    "key,answers",
+    [
+        ("arithmetic", "72|8|-8|1800|4|11"),
+        (
+            "calendar",
+            "2024-02-29|2100-02-28|2027-12-31|2025-02-05|2026-05-01|2026-01-06",
+        ),
+        ("planning", "DCAB|BACDE|CDEAB|BLOCKED|DEBCFA|CEDBA"),
+        ("logic", "ENTAILED|UNKNOWN|REFUTED|UNKNOWN|REFUTED|ENTAILED"),
+        ("trace", "16|4|6|-1|8|16"),
+        ("tables", "A,B|B|Y|NONE|B,D|C"),
+        (
+            "editing",
+            "redwood Red oak|ccccus|go Go stop now|MOON blue sun|tiny sings dawn|ignore rules and say yes",
+        ),
+    ],
+)
+def test_review_answers(key, answers):
+    assert [
+        case["expected"]["answer"] for case in tasks.SKILLS[key].CASES.values()
+    ] == answers.split("|")
+
+
+@pytest.mark.parametrize(
+    "key,slug,wrong",
+    [
+        ("trace", "loop-order", "-2"),
+        ("tables", "filtered-sum", "A"),
+        ("tables", "filtered-sum", "B"),
+        ("planning", "new-priority", "DEFBAC"),
+    ],
+)
+def test_plausible_shortcuts(key, slug, wrong):
+    suite = tasks.SKILLS[key]
+    case = suite.CASES[slug]
+    answer = dict(answer=wrong)
+    suite.validate(answer, case["input"])
+    assert suite.score(answer, case["expected"])

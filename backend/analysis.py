@@ -126,7 +126,7 @@ def _unique_object(pairs):
     return result
 
 
-def _schema(services, observations, documents):
+def _schema(services, observations, documents, tickets):
     def choices(items):
         return {"type": "string", "enum": items}
 
@@ -150,7 +150,7 @@ def _schema(services, observations, documents):
     return record(
         severity=choices(SEVERITIES),
         affected_service=choices([*services, "unknown"]),
-        classification_sources=references(observations, 0),
+        classification_sources=references(tickets, 0),
         status=choices(["answered", "abstained"]),
         diagnosis=claim(observations + documents),
         recommendation=claim(documents or observations),
@@ -208,7 +208,14 @@ class Request:
         # Preserve the tested baseline prefix verbatim, including its version marker.
         if self.prompt_version == PROMPT_VERSION:
             return base
-        if self.prompt_version != "triage-v3":
+        if self.prompt_version == "triage-v4":
+            base = base.replace(PROMPT_VERSION + ".", "triage-v4.", 1)
+            base += (
+                " Infer severity from reported consequences. A service tag identifies the source, "
+                "not necessarily an affected workload. If impact and affected workload are "
+                "unconfirmed, abstain with both severity and affected_service unknown."
+            )
+        elif self.prompt_version != "triage-v3":
             raise ValueError("Unsupported prompt version")
         source = "runbook chunk ID" if self.documents else "observation ID"
         return (
@@ -226,6 +233,7 @@ class Request:
                 self.services,
                 [item["id"] for item in self.observations],
                 [item["id"] for item in self.documents],
+                [item["id"] for item in self.observations if item["kind"] == "ticket"],
             ),
         )
 
@@ -347,6 +355,15 @@ def _fake(request):
     severity = next(
         (value for cue, value in IMPACT.items() if cue in ticket["text"].lower()), None
     )
+    if request.prompt_version == "triage-v4":
+        # Deliberately simple smoke test, using only visible ticket words.
+        severity = (
+            "medium"
+            if re.search(r"slow|delay|late|longer", ticket["text"], re.I)
+            else "unknown"
+        )
+        if severity == "unknown":
+            return _gap("No delay keyword in the unlabeled ticket.")
     if not severity:
         return _gap("Impact is unclear in the available observations.")
     symptom = next((o for o in observations if o["kind"] == "log"), ticket)
@@ -408,19 +425,22 @@ def _validate(candidate, request):
     _require(service in [*request.services, "unknown"])
     rule("severity must be critical, high, medium, low or unknown.")
     _require(severity in SEVERITIES)
+    tickets = {
+        o["id"]: o["service"] for o in request.observations if o["kind"] == "ticket"
+    }
     ids = references(
         candidate["classification_sources"],
-        observations,
-        "classification_sources (observations only)",
+        tickets,
+        "classification_sources (ticket observations only)",
     )
     rule(
-        "classification_sources needs supporting observation IDs matching any named service.",
+        "classification_sources needs supporting ticket IDs matching any named service.",
         "citation",
     )
     if severity != "unknown" or service != "unknown":
         _require(ids)
     if service != "unknown":
-        _require(any(observations[key] == service for key in ids))
+        _require(any(tickets[key] == service for key in ids))
 
     if candidate["status"] == "abstained":
         rule("Abstention requires null diagnosis and recommendation.", "status")
@@ -477,13 +497,27 @@ def analyze(
     if len(ids) != len(set(ids)):
         raise AnalysisError("ambiguous_source_ids", 503)
 
-    request = Request(model, context, observations, documents, services)
+    # Keep the canonical snapshot and guard evidence intact. Remove the
+    # synthetic impact label from the evidence shown to both providers.
+    evidence = observations
+    if prompt_version == "triage-v4":
+        evidence = [
+            dict(o, text=o["text"].partition(". ")[2])
+            if o["kind"] == "ticket"
+            and o["text"].partition(". ")[0].lower()
+            in (*IMPACT, "conflicting signals", "insufficient evidence")
+            else o
+            for o in observations
+        ]
+    request = Request(model, context, evidence, documents, services)
+    if prompt_version == "triage-v4":
+        request = replace(request, prompt_version=prompt_version)
     # Budget one token per UTF-8 byte plus template overhead, conservatively.
     budget = context - OUTPUT_CAP - 128
     initial = len(documents)
     while documents and len(request.prompt().encode()) > budget:
         documents.pop()
-    # Select the same evidence as v2, then guard if the clarification cannot fit.
+    # V3 keeps the v2 evidence selection. V4 budgets its own masked packet.
     request = replace(request, prompt_version=prompt_version)
     _trace.set(
         dict(
@@ -532,7 +566,7 @@ def analyze(
             "reference": item["id"],
             "revision": item["revision"] if kind == "runbook" else None,
         }
-        for kind, items in (("observation", observations), ("runbook", documents))
+        for kind, items in (("observation", evidence), ("runbook", documents))
         for item in items
     ]
     return {

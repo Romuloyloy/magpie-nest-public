@@ -51,3 +51,28 @@ def test_distractor_is_valid_but_incorrect():
 def test_invalid(output):
     with pytest.raises(ValueError):
         qa.validate(output, qa.CASES["returns"]["input"])
+
+
+@pytest.mark.parametrize(
+    "slug,fragment",
+    [
+        ("returns", "0 days"),
+        ("storage", "8 degrees Celsius"),
+        ("revision", "0 seats"),
+        ("packing", "added envelopes"),
+        ("returns", " 30 days"),
+        ("returns", "30 days "),
+    ],
+)
+def test_reject_fragments(slug, fragment):
+    case = qa.CASES[slug]
+    with pytest.raises(ValueError):
+        qa.validate(dict(case["expected"], answer=fragment), case["input"])
+
+
+@pytest.mark.parametrize("slug,phrase", [("revision", "60"), ("packing", "envelopes")])
+def test_incomplete_but_valid_spans(slug, phrase):
+    case = qa.CASES[slug]
+    output = dict(case["expected"], answer=phrase)
+    qa.validate(output, case["input"])
+    assert qa.score(output, case["expected"])

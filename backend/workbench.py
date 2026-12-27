@@ -38,7 +38,7 @@ class Plan(Generate):
         require(
             self.prompt_version == direct.VERSION
             if direct
-            else self.prompt_version in ("triage-v2", "triage-v3")
+            else self.prompt_version in ("triage-v2", "triage-v3", "triage-v4")
         )
         if self.custom_input is not None:
             require(
@@ -378,7 +378,7 @@ def start(plan: Plan, background: BackgroundTasks):
         trials=trials,
         snapshot_version=1,
         benchmark_version="workbench-v1",
-        scorer_version=f"{direct.VERSION}-exact-v1" if direct else "it-triage-v1",
+        scorer_version=f"{direct.VERSION}-exact-v1" if direct else "it-triage-v2",
         retrieval_version="pgvector-cosine-v1" if retrieval else None,
         retrieval_top_k=limit,
         fixture_version=direct.VERSION if direct else data.VERSION,

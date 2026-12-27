@@ -84,10 +84,16 @@ it("keeps optional grading separate from abstention, validates citations and cop
 	expect(message()).toMatch(/Expected answer error.*document A/);
 	expect(start().disabled).toBe(true);
 	edit(/Citation/, "B");
+	edit("Expected answer", "reen");
+	expect(start().disabled).toBe(true);
+	edit("Expected answer", "green");
 	expect(field.hasAttribute("aria-invalid")).toBe(false);
 	expect(message()).not.toMatch(/error/);
 	expect(start().disabled).toBe(false);
 	const saved = wire();
+	const old = { ...saved, arms: ["4b-direct"] } as Entry;
+	expect(copySetup(old, "grounded-v2").prompt_version).toBe("grounded-v2");
+	expect(old.prompt_version).toBe("grounded-v1");
 	expect(saved.cases).toEqual([{ id: "custom", seed: 0 }]);
 	expect(saved.custom_input.expected).toEqual({
 		answer: "green",
