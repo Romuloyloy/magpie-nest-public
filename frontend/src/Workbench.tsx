@@ -19,6 +19,57 @@ import { Expected, Manage } from "./Records";
 import { Configure, Evidence } from "./Setup";
 import "./studio.css";
 
+function Differences({
+	data,
+	reference,
+}: {
+	data: Record<string, unknown>;
+	reference: Record<string, unknown>;
+}) {
+	const keys = [
+		...new Set([...Object.keys(reference), ...Object.keys(data)]),
+	].sort();
+	const changed = keys.filter(
+		(k) =>
+			!Object.hasOwn(reference, k) ||
+			!Object.hasOwn(data, k) ||
+			reference[k] !== data[k],
+	);
+	const hidden = keys.length - changed.length;
+	const value = (fields: Record<string, unknown>, key: string) =>
+		Object.hasOwn(fields, key) ? JSON.stringify(fields[key]) : "Missing";
+	return (
+		<div className="output-fields">
+			{changed.length ? (
+				<dl>
+					{changed.map((k) => (
+						<div key={k}>
+							<dt>{k}</dt>
+							<dd>
+								<strong>Actual {value(data, k)}</strong>
+								<small>Expected {value(reference, k)}</small>
+							</dd>
+						</div>
+					))}
+				</dl>
+			) : (
+				<strong>All compared fields match</strong>
+			)}
+			{hidden > 0 && (
+				<small>
+					{hidden} matching {hidden === 1 ? "field" : "fields"} hidden
+				</small>
+			)}
+			<details>
+				<summary>All compared fields</summary>
+				<pre>
+					{JSON.stringify({ actual: data, expected: reference }, null, 2)}
+				</pre>
+			</details>
+		</div>
+	);
+}
+
 function Fields({
 	data,
 	reference,
@@ -96,9 +147,11 @@ function Coverage({ coverage: c }: Pick<Trial, "coverage">) {
 export function Actual({
 	trial,
 	profiles = [],
+	differences = false,
 }: {
 	trial: Trial;
 	profiles?: Profile[];
+	differences?: boolean;
 }) {
 	const { incident, arm, status, grade, elapsed_ms, model } = trial;
 	const report =
@@ -206,7 +259,16 @@ export function Actual({
 			{task && (
 				<>
 					<h4>Actual output {task.output.answer === null && "(abstained)"}</h4>
-					<Fields data={task.output} reference={trial.expected} />
+					{differences && trial.expected ? (
+						<Differences data={task.output} reference={trial.expected} />
+					) : (
+						<>
+							{differences && (
+								<small>No expected output. Showing all fields.</small>
+							)}
+							<Fields data={task.output} reference={trial.expected} />
+						</>
+					)}
 					{task.inspection.payload && (
 						<details>
 							<summary>Request payload</summary>
@@ -238,9 +300,24 @@ export function Actual({
 			{report && (
 				<>
 					<h4>Actual · {report.status}</h4>
-					<p>
-						{report.affected_service} · {report.severity}
-					</p>
+					{differences && trial.expected ? (
+						<Differences
+							data={{
+								service: report.affected_service,
+								severity: report.severity,
+								status: report.status,
+							}}
+							reference={{
+								service: trial.expected.service,
+								severity: trial.expected.severity,
+								status: trial.expected.abstain ? "abstained" : "answered",
+							}}
+						/>
+					) : (
+						<p>
+							{report.affected_service} · {report.severity}
+						</p>
+					)}
 					{cites(report.classification_sources)}
 					{report.reason && <p>{report.reason}</p>}
 					{report.diagnosis && (
@@ -312,6 +389,7 @@ export function Actual({
 }
 
 function Comparison({ run, catalog }: { run: Run; catalog: Catalog }) {
+	const [differences, toggle] = useState(false);
 	const profiles = [...(run.profiles ?? []), ...catalog.models];
 	const cases = new Map(run.trials.map((t) => [t.incident.id, t]));
 	return (
@@ -403,6 +481,21 @@ function Comparison({ run, catalog }: { run: Run; catalog: Catalog }) {
 					</tbody>
 				</table>
 			</section>
+			<div className="between">
+				<button
+					type="button"
+					className={differences ? undefined : "secondary"}
+					aria-pressed={differences}
+					onClick={() => toggle(!differences)}
+				>
+					Show differences
+				</button>
+				<small>
+					{differences
+						? "Comparing each result with its expected fields. Matching values are collapsed."
+						: "Full results shown."}
+				</small>
+			</div>
 			{[...cases.values()].map(({ incident, expected }) => (
 				<article className="stack result-case" key={incident.id}>
 					{"input" in incident ? (
@@ -430,13 +523,35 @@ function Comparison({ run, catalog }: { run: Run; catalog: Catalog }) {
 							<Expected gold={expected as Gold} />
 						</>
 					)}
-					<div className="answers">
-						{run.trials
-							.filter((t) => t.incident.id === incident.id)
-							.map((t) => (
-								<Actual key={t.arm} trial={t} profiles={profiles} />
-							))}
-					</div>
+					{(differences && "observations" in incident
+						? [false, true]
+						: [null]
+					).map((plain) => {
+						const trials = run.trials.filter(
+							(t) =>
+								t.incident.id === incident.id &&
+								(plain === null || diagnostic(t.arm) === plain),
+						);
+						return trials.length ? (
+							<div key={String(plain)} className="stack">
+								{plain !== null && (
+									<h3>
+										{plain ? "Without runbooks (diagnostic)" : "With runbooks"}
+									</h3>
+								)}
+								<div className="answers">
+									{trials.map((t) => (
+										<Actual
+											key={t.arm}
+											trial={t}
+											profiles={profiles}
+											differences={differences}
+										/>
+									))}
+								</div>
+							</div>
+						) : null;
+					})}
 				</article>
 			))}
 		</>

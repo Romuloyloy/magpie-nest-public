@@ -14,6 +14,10 @@ The original IT screens remain under the footer links [Saved incidents](http://l
 
 In **Workbench**, pick a **Benchmark category** and choose **1, 3 or 5** distinct cases. Start with one case and one installed model. Review the input and click **Start run**. Compare the expected fields with each model's actual output. Expand **Request payload** to see what a local model received.
 
+Turn on **Show differences** to focus on disagreements within a case and evidence mode. The full view is the default. Inspect individual trials for rejected responses and request details when available.
+
+**Runbook coverage** counts reference sections included in the IT request after trimming. A match does not prove that the model cited the section or gave good advice. **Saved model profiles** shows setup and scoring versions on new runs. Copy a setup to try it again with current settings. The original result stays in history.
+
 - **Structured data extraction** has six dispatch notes. Try **Revised order**. The correction supersedes the original quantity and urgency. All three fields must match, including null for missing information.
 - **Grounded document Q&A** has six questions with two short documents each. Try **Return window** for an exact phrase and citation, or **Delivery schedule** where neither source gives the answer. Abstention requires two nulls. Exact matching can reject a reasonable paraphrase.
 - **IT incident triage** has 40 cases and keeps its own prompt and runbook options. The **Frozen evaluation** archive remains a frozen IT benchmark.

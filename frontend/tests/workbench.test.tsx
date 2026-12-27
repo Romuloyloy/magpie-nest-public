@@ -297,6 +297,7 @@ it("separates historical failures from rejected text", () => {
 	screen.getByText(/Runbook coverage unknown/);
 	render(
 		<Actual
+			differences
 			trial={{
 				...trial,
 				coverage: {
@@ -458,4 +459,81 @@ it("keeps the experiment intact when changing the local theme", async () => {
 		false,
 	);
 	localStorage.removeItem("nest-theme");
+});
+
+it("groups differences by evidence mode without changing results", async () => {
+	mount(false, undefined, {
+		...run,
+		arms: ["control", "8b"],
+		trials: [{ ...run.trials[0], arm: "control" }, run.trials[1]],
+	});
+	const toggle = await screen.findByRole("button", {
+		name: "Show differences",
+	});
+	expect(toggle.getAttribute("aria-pressed")).toBe("false");
+	fireEvent.click(toggle);
+	expect(toggle.getAttribute("aria-pressed")).toBe("true");
+	for (const name of ["With runbooks", "Without runbooks (diagnostic)"])
+		screen.getByRole("heading", { name });
+	expect(screen.getAllByText('Actual "high"')).toHaveLength(2);
+	expect(screen.getAllByText('Expected "critical"')).toHaveLength(2);
+	expect(screen.getAllByText("2 matching fields hidden")).toHaveLength(2);
+	expect(screen.getAllByText("Wrong severity")).toHaveLength(2);
+	expect(screen.getAllByText(/^fake .*Fake .* rules only/)).toHaveLength(2);
+	fireEvent.click(toggle);
+	expect(screen.queryByText("2 matching fields hidden")).toBeNull();
+});
+
+it("distinguishes missing fields from null, abstention and missing references", () => {
+	const trial = {
+		...run.trials[0],
+		arm: "4b-direct",
+		incident: { id: "example", title: "Returns", input: "Question" },
+		expected: { answer: null, citation: null },
+		status: "done",
+		grade: { verdict: "pass", reason: "Correct abstention" },
+		report: {
+			output: { answer: null, citation: null },
+			inspection: { mode: "ollama", payload: { prompt: "Question" } },
+		},
+	} as const;
+	const { rerender } = render(<Actual differences trial={trial} />);
+	screen.getByText("All compared fields match");
+	screen.getByText(/Actual output .*abstained/);
+	screen.getByText("Request payload");
+	rerender(
+		<Actual
+			differences
+			trial={{
+				...trial,
+				report: { ...trial.report, output: { answer: null } },
+				grade: null,
+			}}
+		/>,
+	);
+	screen.getByText("Actual Missing");
+	screen.getByText("Expected null");
+	rerender(
+		<Actual
+			differences
+			trial={{
+				...trial,
+				expected: null,
+				grade: { verdict: "ungraded", reason: "No reference" },
+			}}
+		/>,
+	);
+	screen.getByText("ungraded");
+	screen.getByText("No expected output. Showing all fields.");
+	expect(screen.queryByText("All compared fields match")).toBeNull();
+	for (const status of ["invalid", "timeout", "cancelled"] as const) {
+		rerender(
+			<Actual
+				differences
+				trial={{ ...trial, report: null, status, grade: null }}
+			/>,
+		);
+		screen.getByText(status);
+		expect(screen.queryByText("All compared fields match")).toBeNull();
+	}
 });

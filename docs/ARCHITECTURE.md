@@ -13,6 +13,14 @@ A modular monolith keeps analysis, review and storage in one Python FastAPI appl
 
 Version migrations, prompts, model profiles, fixture manifests, dependency locks and tests. Put machine-specific settings in ignored local configuration. Load one generation model at a time and unload before switching. Test offline operation after downloads. Keep diagnostics to error codes and aggregate measurements.
 
+## Workbench evidence
+
+The comparison matrix intercepts serialized local requests in tests. With the same prompt and evidence mode, only model tags vary across current profiles. Changing the answer key must leave each request unchanged.
+
+After an IT trial, `it-sections-v1` compares sent section IDs with the independent fixture key. Of 40 variants, 33 have a relevant guide, two have conflicting evidence and five lack guidance. Coverage is separate from the verdict. An invalid answer can still have full coverage. Guards, fake calls and unconfirmed sends do not earn coverage.
+
+Snapshot v1 keeps version and retrieval settings with the existing JSON record. Model digests describe setup observations only. Reopening reads stored evidence and grades. Rename updates the title alone. Copies create new runs, and deletion removes the selected record. Older records retain unknowns without a backfill.
+
 ## Boundaries
 
 Single local reviewer for the MVP. Exclude microservices, Kubernetes, fine-tuning, complex authentication and additional orchestration frameworks. Revisit exposure controls before any network deployment.
