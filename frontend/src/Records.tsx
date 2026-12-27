@@ -4,6 +4,7 @@ import { api } from "./api";
 import type { Gold } from "./experiment";
 
 export function Manage({
+	displayName,
 	kind,
 	id,
 	title,
@@ -11,6 +12,7 @@ export function Manage({
 	refresh,
 	disabled = false,
 }: {
+	displayName?: string;
 	kind: "incidents" | "runs";
 	id: string;
 	title: string;
@@ -20,6 +22,8 @@ export function Manage({
 }) {
 	const [editing, setEditing] = useState(false);
 	const [value, setValue] = useState(title);
+	const name = title || displayName;
+	const invalid = /[^A-Za-z0-9 -]/.test(value);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
 	async function save(remove: boolean) {
@@ -30,7 +34,7 @@ export function Manage({
 		if (
 			remove &&
 			!window.confirm(
-				`Permanently delete ${title ? `${title} (${id})` : id} and ${count} ${effect}? This cannot be undone.`,
+				`Permanently delete ${name ? `${name} (${id})` : id} and ${count} ${effect}? This cannot be undone.`,
 			)
 		)
 			return;
@@ -74,14 +78,23 @@ export function Manage({
 				<input
 					required
 					maxLength={60}
+					aria-invalid={invalid}
+					aria-describedby={invalid ? `title-error-${id}` : undefined}
 					pattern="[A-Za-z0-9 \-]+"
 					value={value}
 					onChange={(e) => setValue(e.target.value)}
 				/>
 			</label>
+			{invalid && (
+				<small id={`title-error-${id}`} role="alert">
+					Use A-Z, a-z, digits, spaces and hyphens only.
+				</small>
+			)}
 			<button
 				className="secondary"
-				disabled={disabled || busy || !value.trim() || value.trim() === title}
+				disabled={
+					disabled || busy || invalid || !value.trim() || value.trim() === title
+				}
 				type="submit"
 			>
 				Save title

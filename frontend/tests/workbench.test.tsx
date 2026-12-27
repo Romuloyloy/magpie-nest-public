@@ -139,6 +139,10 @@ function mount(running = false, version?: string, saved?: typeof run) {
 				prompt_version: version,
 			})),
 		};
+		if (init.method === "DELETE") {
+			started = false;
+			return Response.json({ deleted: true });
+		}
 		if (init.method === "POST") {
 			started = true;
 			return Response.json(row);
@@ -182,6 +186,10 @@ it("previews evidence, posts only matched settings and separates grading from mo
 	const picker = screen.getByLabelText<HTMLSelectElement>("Prompt version");
 	fireEvent.change(picker, { target: { value: "triage-v3" } });
 	click(/Copy setup/);
+	expect(document.activeElement).toBe(
+		screen.getByRole("heading", { name: /Pick the evidence/ }),
+	);
+	expect(screen.getByText(/swipe sideways/i)).toBeTruthy();
 	expect(picker.value).toBe("triage-v2");
 	expect(
 		fetch.mock.calls.filter(([, init]) => init.method === "POST"),
@@ -541,4 +549,27 @@ it("distinguishes missing fields from null, abstention and missing references", 
 		screen.getByText(status);
 		expect(screen.queryByText("All compared fields match")).toBeNull();
 	}
+});
+
+it("validates titles and returns focus to history after deleting a run", async () => {
+	mount(false, "triage-v2", run);
+	await screen.findByText("Rename or delete run");
+	fireEvent.click(screen.getByText("Rename or delete run"));
+	const input = screen.getByLabelText(/Fictional title/);
+	fireEvent.change(input, { target: { value: "Sample!" } });
+	expect(input.getAttribute("aria-invalid")).toBe("true");
+	expect(
+		screen.getByRole<HTMLButtonElement>("button", { name: "Save title" })
+			.disabled,
+	).toBe(true);
+	const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+	click(/Delete run/);
+	await screen.findByText(/No runs yet/);
+	expect(confirm).toHaveBeenCalledWith(
+		expect.stringMatching(/checkout.*sample.*2 trials/),
+	);
+	expect(document.activeElement).toBe(
+		screen.getByRole("region", { name: "Run history" }),
+	);
+	expect(screen.getByText(/Deleted checkout/)).toBeTruthy();
 });

@@ -423,6 +423,10 @@ function Comparison({ run, catalog }: { run: Run; catalog: Catalog }) {
 					</>
 				)}
 			</p>
+			<small>
+				Swipe sideways or focus the comparison and use the left and right arrow
+				keys to see more columns.
+			</small>
 			<section
 				className="scroll"
 				// biome-ignore lint/a11y/noNoninteractiveTabindex: arrow keys scroll the wide table.
@@ -625,7 +629,8 @@ export function Workbench({
 	const [version, reload] = useState(0);
 	const [writing, lock] = useState(false);
 	const results = useRef<HTMLDivElement>(null);
-	const setupBox = useRef<HTMLDivElement>(null);
+	const setupHeading = useRef<HTMLHeadingElement>(null);
+	const [notice, announce] = useState("");
 	const running = history.find(active);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: Refresh and record mutations invalidate the saved snapshot.
 	useEffect(() => {
@@ -667,6 +672,7 @@ export function Workbench({
 
 	async function post(stop?: Entry) {
 		lock(true);
+		announce("");
 		warn("");
 		try {
 			const row = await api<Entry>(
@@ -689,8 +695,9 @@ export function Workbench({
 
 	return (
 		<div className="studio stack">
-			<div ref={setupBox} tabIndex={-1}>
+			<div>
 				<Configure
+					headingRef={setupHeading}
 					catalog={catalog}
 					setup={setup}
 					set={set}
@@ -701,7 +708,8 @@ export function Workbench({
 					revision={revision}
 				/>
 			</div>
-			<div ref={results} tabIndex={-1}>
+			<section ref={results} tabIndex={-1} aria-label="Run history">
+				{notice && <p role="status">{notice}</p>}
 				{offline && (
 					<p role="alert">
 						Run history unavailable. Refresh to check progress.
@@ -738,7 +746,7 @@ export function Workbench({
 						</button>
 					)}
 				</div>
-			</div>
+			</section>
 			{!offline && !history.length && !busy && (
 				<p>
 					No runs yet. Start above to compare the expected answer with each
@@ -759,6 +767,7 @@ export function Workbench({
 									onClick={() => {
 										warn("");
 										select(row.id);
+										announce("");
 									}}
 								>
 									<span>
@@ -792,7 +801,8 @@ export function Workbench({
 								className="secondary"
 								onClick={() => {
 									set(copySetup(run, currentVersion));
-									setupBox.current?.focus();
+									setupHeading.current?.focus({ preventScroll: true });
+									setupHeading.current?.scrollIntoView?.({ block: "start" });
 								}}
 							>
 								Copy setup to new run
@@ -811,12 +821,17 @@ export function Workbench({
 						{!active(run) && (
 							<Manage
 								kind="runs"
+								displayName={label(run)}
 								id={run.id}
 								count={run.total}
 								title={run.title}
 								disabled={writing || busy}
 								refresh={async (deleted) => {
-									if (deleted) select("");
+									if (deleted) {
+										select("");
+										announce(`Deleted ${label(run)}.`);
+										results.current?.focus();
+									}
 									reload((v) => v + 1);
 								}}
 							/>

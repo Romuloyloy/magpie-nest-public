@@ -141,20 +141,33 @@ export async function api<T>(
 }
 
 export async function readIncident(file: File) {
-	const badFile = new ApiError(
-		"Choose a synthetic incident JSON file up to 60 KiB.",
-	);
-	if (!/\.json$/i.test(file.name) || file.size > 60 * 1024) throw badFile;
-	const record = await file
-		.text()
-		.then(JSON.parse)
-		.catch(() => null);
+	if (!/\.json$/i.test(file.name))
+		throw new ApiError(
+			"Choose a synthetic incident file with a .json extension.",
+		);
+	if (file.size > 60 * 1024)
+		throw new ApiError("Choose a smaller incident file, up to 60 KiB.");
+	const text = await file.text().catch(() => {
+		throw new ApiError(
+			"Could not read the file. Choose an accessible local file.",
+		);
+	});
+	let record: Partial<Incident> | null;
+	try {
+		record = JSON.parse(text);
+	} catch {
+		throw new ApiError(
+			"This file is not valid JSON. Check the syntax or use an exported synthetic incident.",
+		);
+	}
 	if (
 		!record?.id ||
 		!Array.isArray(record.observations) ||
 		!Array.isArray(record.service_candidates)
 	)
-		throw badFile;
+		throw new ApiError(
+			"This JSON is missing incident fields. Choose an exported synthetic incident.",
+		);
 	return record as Incident;
 }
 

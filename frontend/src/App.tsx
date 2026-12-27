@@ -155,6 +155,7 @@ export function App({ initialStudio = true } = {}) {
   const [busy, setBusy] = useState("Loading incidents");
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
+  const importButton = useRef<HTMLButtonElement>(null);
   const actions = useRef<HTMLDivElement>(null);
   const workspace = useRef<HTMLDivElement>(null);
   const report = detail?.reports.find((r) => r.id === reportId) ?? detail?.reports.at(-1);
@@ -171,7 +172,7 @@ export function App({ initialStudio = true } = {}) {
     return items;
   }
 
-  async function run(label: string, action: () => Promise<void>, focus = false) {
+  async function run(label: string, action: () => Promise<void>, focus = false, onError?: () => void) {
     setBusy(label);
     setError("");
     try {
@@ -183,6 +184,7 @@ export function App({ initialStudio = true } = {}) {
           ? e.message
           : "Cannot reach the local API. Check the services and refresh.",
       );
+      if (onError) requestAnimationFrame(onError);
       if (e instanceof ApiError && e.incident && e.incident !== detail?.incident.id) {
         await Promise.allSettled([syncList(), open(e.incident)]);
       }
@@ -342,7 +344,7 @@ export function App({ initialStudio = true } = {}) {
             <Workbench catalog={catalog} revision={revision} />
           </div>
         )}
-        {page === "pipeline" ? <Pipeline /> : page === "library" ? (
+        {page === "pipeline" ? <Pipeline fake={catalog?.model === "fake"} /> : page === "library" ? (
           catalog && <Library catalog={catalog} />
         ) : studio ? null : evaluation ? (
           !busy && !error && <Evaluation rows={rows} />
@@ -402,12 +404,12 @@ export function App({ initialStudio = true } = {}) {
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     e.target.value = "";
-                    if (file) void run("Analyzing imported incident", () => create(file), true);
+                    if (file) void run("Analyzing imported incident", () => create(file), true, () => importButton.current?.focus());
                   }}
                 />
                 <button
                   type="button"
-                  className="upload"
+                  className="upload" ref={importButton}
                   disabled={!!busy}
                   onClick={() => input.current?.click()}
                 >

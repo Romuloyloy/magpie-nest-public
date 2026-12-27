@@ -221,3 +221,17 @@ it("renames only the selected saved incident from the visible list controls", as
     expect.objectContaining({ method: "PATCH", body: JSON.stringify({ title }) }),
   );
 });
+
+
+it.each([
+  ["{invalid", "not valid JSON"],
+  ["{}", "missing incident fields"],
+])("explains import failure for %s and restores keyboard focus", async (text, reason) => {
+  const request = results(catalog, { items: [] });
+  await screen.findByText("Start with a synthetic incident");
+  const file = {name:"fixture.json",size:text.length,text: async () => text};
+  fireEvent.change(screen.getByLabelText("Synthetic JSON file"), {target:{files:[file]}});
+  expect((await screen.findByRole("alert")).textContent).toContain(reason);
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button",{name:"Import synthetic JSON"})));
+  expect(request).toHaveBeenCalledTimes(2);
+});

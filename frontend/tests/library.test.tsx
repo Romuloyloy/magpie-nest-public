@@ -59,6 +59,13 @@ it("filters by category and query, isolates reference answers and displays runbo
 	render(<Library catalog={catalog} />);
 	fireEvent.click(await screen.findByText(/Runbook library/));
 	expect(screen.getByText("Inspect the queue")).toBeTruthy();
+	const pick = screen.getByRole("button", { name: /missing/ });
+	fireEvent.click(pick);
+	expect(document.activeElement).toBe(
+		screen.getByRole("heading", { name: "Absent answer" }),
+	);
+	fireEvent.click(screen.getByRole("button", { name: "Back to case list" }));
+	expect(document.activeElement).toBe(pick);
 	fireEvent.change(screen.getByLabelText("Category"), {
 		target: { value: "grounded" },
 	});
@@ -69,6 +76,7 @@ it("filters by category and query, isolates reference answers and displays runbo
 		target: { value: "SHOP" },
 	});
 	fireEvent.click(screen.getByText("Clear filters"));
+	expect(document.activeElement).toBe(screen.getByLabelText("Search cases"));
 	expect(await screen.findByText("high")).toBeTruthy();
 });
 it("distinguishes unknown availability and escapes case text without launching", async () => {

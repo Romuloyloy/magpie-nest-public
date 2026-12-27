@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type Ref, useEffect, useState } from "react";
 import { Play, Shuffle } from "lucide-react";
 import { api, type Catalog, type Incident } from "./api";
 import { armLabel, usable, type Preview, type Setup } from "./experiment";
@@ -26,6 +26,7 @@ export function Evidence({ incident }: { incident: Incident }) {
 }
 
 export function Configure({
+	headingRef,
 	catalog,
 	setup,
 	set,
@@ -33,6 +34,7 @@ export function Configure({
 	blocked,
 	revision,
 }: {
+	headingRef?: Ref<HTMLHeadingElement>;
 	catalog: Catalog;
 	setup: Setup;
 	set: (next: Setup) => void;
@@ -142,7 +144,7 @@ export function Configure({
 	return (
 		<section className="panel setup">
 			<div className="stack">
-				<h2>
+				<h2 ref={headingRef} tabIndex={-1}>
 					<span className="step-index">01</span> Pick the evidence
 				</h2>
 				<label>
@@ -177,6 +179,12 @@ export function Configure({
 						))}
 					</select>
 				</label>
+				{category.id !== "grounded" && category.id !== "extraction" && (
+					<small>
+						For a custom case, choose Structured data extraction or Grounded
+						document Q&amp;A.
+					</small>
+				)}
 				{(category.id === "grounded" || category.id === "extraction") && (
 					<label>
 						<input

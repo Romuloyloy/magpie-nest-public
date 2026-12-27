@@ -1,5 +1,5 @@
 import { BookOpen, Cpu } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, type Catalog } from "./api";
 import type { Gold, Preview } from "./experiment";
 import "./library.css";
@@ -170,6 +170,9 @@ export function Library({ catalog }: { catalog: Catalog }) {
 	const [category, setCategory] = useState("");
 	const [query, setQuery] = useState("");
 	const [selected, select] = useState("");
+	const searchField = useRef<HTMLInputElement>(null);
+	const selectedButton = useRef<HTMLButtonElement>(null);
+	const detailHeading = useRef<HTMLHeadingElement>(null);
 	const entries = catalog.case_suites.flatMap((s) =>
 		s.cases.map((c) => {
 			const t = catalog.templates?.find(
@@ -231,8 +234,9 @@ export function Library({ catalog }: { catalog: Catalog }) {
 			) : (
 				<>
 					<p>
-						Browse predefined cases here. Create custom inputs and revisit saved
-						runs in Workbench.
+						Browse predefined cases here. In Workbench, choose Structured data
+						extraction or Grounded document Q&amp;A to create a custom case.
+						Saved runs are in Workbench.
 					</p>
 					<div className="lib-tools">
 						<label>
@@ -256,6 +260,7 @@ export function Library({ catalog }: { catalog: Catalog }) {
 							Search cases
 							<input
 								type="search"
+								ref={searchField}
 								placeholder="Title, service or case ID"
 								value={query}
 								onChange={(e) => {
@@ -277,7 +282,11 @@ export function Library({ catalog }: { catalog: Catalog }) {
 											key={r.path}
 											type="button"
 											aria-pressed={active.path === r.path}
-											onClick={() => select(r.path)}
+											ref={active.path === r.path ? selectedButton : undefined}
+											onClick={() => {
+												select(r.path);
+												detailHeading.current?.focus();
+											}}
 										>
 											<small>{r.c.id}</small>
 											{r.title}
@@ -290,6 +299,7 @@ export function Library({ catalog }: { catalog: Catalog }) {
 									onClick={() => {
 										setQuery("");
 										setCategory("");
+										searchField.current?.focus();
 									}}
 								>
 									Clear filters
@@ -307,7 +317,16 @@ export function Library({ catalog }: { catalog: Catalog }) {
 										</span>
 									)}
 								</div>
-								<h2 aria-live="polite">{active.title}</h2>
+								<h2 ref={detailHeading} tabIndex={-1} aria-live="polite">
+									{active.title}
+								</h2>
+								<button
+									type="button"
+									className="secondary"
+									onClick={() => selectedButton.current?.focus()}
+								>
+									Back to case list
+								</button>
 								<CaseDetail
 									key={active.path}
 									path={active.path}

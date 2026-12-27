@@ -5,19 +5,19 @@ const stages = [
   ["Generate a case", "The case and seed reproduce four observations. In the flash sale example, an event announces the sale, a metric shows a full connection pool, a log records acquisition failures and a ticket reports no orders."],
   ["Find relevant guides", "A runbook is a versioned troubleshooting guide. With runbooks enabled, the app hashes words into vectors. PostgreSQL with pgvector ranks matching service sections by cosine similarity and returns the top results (up to three by default). This measures word overlap and can miss synonyms."],
   ["Build the prompt", "Choose triage-v4 to hide the ticket impact label from the model. The app combines versioned instructions, observations and any retrieved sections. Without runbooks, the model sees only the observations as evidence. Its suggested check is diagnostic only."],
-  ["Ask Ollama locally", "Models run one at a time on the same case. Open Request payload in a result to inspect the captured input. A safety check can abstain before inference if evidence is insufficient."],
+  ["Generate a response", "Fake mode uses local rules. With Ollama, models run one at a time on the same case. Open Request payload in a result to inspect the captured input. A safety check can abstain before inference if evidence is insufficient."],
   ["Validate the response", "The API checks the JSON structure, required fields and citation references. A real source ID can still accompany an unsupported claim."],
   ["Compare with the answer key", "For IT, the app checks service, severity and whether to answer or abstain. A pass can come from an application guard. Read the diagnosis and check its evidence yourself."],
 ];
 
-export function Pipeline() {
+export function Pipeline({ fake = false }: { fake?: boolean }) {
   return (
     <div className="nest-flow">
       <div className="nf-intro">
         <GitBranch aria-hidden="true" />
         <div>
           <h2>What happens when you start a run?</h2>
-          <p>The app, database and local model are real. The outages are fictional. No virtual machines are monitored and no repairs run. The answer key stays outside retrieval and the model prompt.</p>
+          <p>{fake && <strong>Simulation active. Fake responses use rules and do not measure model performance. </strong>}The outages are fictional. No virtual machines are monitored and no repairs run. The answer key stays outside retrieval and the model prompt.</p>
         </div>
       </div>
 

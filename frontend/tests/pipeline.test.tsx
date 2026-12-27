@@ -3,7 +3,9 @@ import { expect, it } from "vitest";
 import { Pipeline } from "../src/Pipeline";
 
 it("explains each path and opens local setup without launching a run", () => {
-  render(<Pipeline />);
+  render(<Pipeline fake />);
+  expect(screen.getByText(/Simulation active/)).toBeTruthy();
+  expect(screen.queryByText(/local model are real/)).toBeNull();
   for (const name of ["IT incident triage", "Structured data extraction", "Grounded document Q&A"]) {
     expect(screen.getByRole("heading", { name })).toBeTruthy();
   }
