@@ -858,6 +858,12 @@ export function Workbench({
 									<p key={p.id}>
 										{p.label} / {p.tag} / {p.quantization}
 										<br />
+										{p.think !== undefined && (
+											<>
+												Thinking request: {p.think === "low" ? "low" : "off"}
+												<br />
+											</>
+										)}
 										Digest at setup: {p.digest ?? "unavailable"}
 									</p>
 								))}

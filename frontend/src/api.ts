@@ -66,6 +66,9 @@ export type Profile = {
 	family: string;
 	size: string;
 	quantization: string;
+	download?: string | null;
+	placement?: string | null;
+	think?: false | "low";
 	source: string;
 	license: string;
 	experimental: boolean;

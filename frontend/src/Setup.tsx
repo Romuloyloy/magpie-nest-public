@@ -487,6 +487,9 @@ export function Configure({
 								<small id={`status-${p.id}`}>
 									{p.status}
 									{p.experimental ? " / experimental" : ""}
+									{p.download && ` / ~${p.download}`}
+									{p.think === "low" && " / low reasoning"}
+									{p.placement && <span> {p.placement}</span>}
 								</small>
 							</span>
 						</label>
@@ -495,7 +498,9 @@ export function Configure({
 				<details>
 					<summary>Model details and licenses</summary>
 					<p>
-						Only local weights are used. Starting a run never downloads models.
+						Starting a run never downloads weights. Installed means the tag is
+						present. Only a matching digest can show a reference test. Reasoning
+						tokens count against the same output cap.
 					</p>
 					{catalog.models.map((p) => (
 						<div key={p.id}>
@@ -503,7 +508,11 @@ export function Configure({
 							<p>
 								{p.tag} / {p.size} / {p.quantization}
 							</p>
-							<p>{p.runtime}</p>
+							<p>
+								{p.status === "fake"
+									? "Local inventory unchecked in simulation."
+									: p.runtime}
+							</p>
 							<small>
 								{p.license} / {p.source}
 							</small>

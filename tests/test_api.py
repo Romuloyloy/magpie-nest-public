@@ -377,7 +377,7 @@ def test_catalog_matrix(client, monkeypatch):
     catalog = client.get("catalog").json()
     assert catalog["max_trials"] == 12 and catalog["default_model"] == "8b"
     assert catalog["models"] == registry.catalog(True)
-    assert [m["id"] for m in catalog["models"]] == MATRIX["models"]
+    assert [m["id"] for m in catalog["models"][:4]] == MATRIX["models"]
     assert all(m["status"] == "fake" for m in catalog["models"])
     requests = []
     orig = analysis._fake
@@ -390,7 +390,7 @@ def test_catalog_matrix(client, monkeypatch):
     launch = client.post("runs", json=dict(MATRIX, prompt_version="triage-v3"))
     assert launch.status_code == 202
     run = client.get("runs/" + launch.json()["id"]).json()
-    assert run["profiles"] == catalog["models"]
+    assert run["profiles"] == catalog["models"][:4]
     assert run["arms"] == [
         "4b",
         "control",
@@ -637,3 +637,17 @@ def test_library(client, monkeypatch):
             ]
             == "/#" + old
         )
+
+
+def test_nine_model_snapshot(client):
+    models = client.get("catalog").json()["models"]
+    assert len(models) == 9
+    plan = dict(MATRIX, models=[m["id"] for m in models])
+    assert client.post("runs", json=plan).status_code == 422
+    launch = client.post("runs", json=dict(plan, retrieval=[True]))
+    assert launch.status_code == 202
+    saved = client.get("runs/" + launch.json()["id"]).json()
+    assert saved["profiles"] == models
+    assert saved["done"] == saved["total"] == 9
+    assert all(t["incident"] == saved["trials"][0]["incident"] for t in saved["trials"])
+    assert all(t["model"] == "fake" for t in saved["trials"])

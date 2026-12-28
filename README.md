@@ -39,7 +39,7 @@ Use fictional text only. Starting saves your input, optional answer key, request
 
 In **Prompt version**, keep **triage-v2** for the original instructions or select **triage-v3** to make the recommendation requirement explicit across the run. For a harder comparison, **triage-v4** removes the opening impact label from the provider ticket. The original incident remains available. Compare Ollama, guard and fake passes separately and inspect whether guided checks cite the reference section. [See the development experiment](docs/PROMPTS.md). Incidents and the frozen benchmark keep v2.
 
-Select **Qwen3 4B** and **Qwen3 8B** under **Local models**, or try the experimental Qwen3.5 4B and Ministral 3 8B. Under **Runbook access**, tick **With runbooks**, **Without runbooks** or both. Two models and both modes make four trials per case. For five incidents, one model with both modes makes ten trials. The 12-trial cap blocks larger combinations without dropping cases. Each model sees the same observations, one request at a time. Without runbooks, the model gets no guide and its proposed check is diagnostic only.
+Select **Qwen3 4B** and **Qwen3 8B** under **Local models**, or try one of the seven experimental profiles listed below. Under **Runbook access**, tick **With runbooks**, **Without runbooks** or both. Two models and both modes make four trials per case. For five incidents, one model with both modes makes ten trials. The 12-trial cap blocks larger combinations without dropping cases. Each model sees the same observations, one request at a time. Without runbooks, the model gets no guide and its proposed check is diagnostic only.
 
 Start the run. A full pool and failed orders point to pool exhaustion. Look for critical impact on checkout and a suggestion to check active connections. Compare that expectation with each answer. **Pass** checks only the service, severity and decision to answer or abstain. Read the diagnosis and evidence yourself. The system can pass by abstaining before any model call. The Ollama column counts accepted model answers. Guard and Fake count decisions made without inference.
 
@@ -102,6 +102,11 @@ python scripts/stack.py gpu exec ollama ollama pull qwen3:8b-q4_K_M
 python scripts/stack.py gpu exec ollama ollama pull qwen3:4b-q4_K_M
 python scripts/stack.py gpu exec ollama ollama pull qwen3.5:4b-q4_K_M
 python scripts/stack.py gpu exec ollama ollama pull ministral-3:8b-instruct-2512-q4_K_M
+python scripts/stack.py gpu exec ollama ollama pull qwen3.5:9b-q4_K_M
+python scripts/stack.py gpu exec ollama ollama pull gemma4:12b-it-q4_K_M
+python scripts/stack.py gpu exec ollama ollama pull qwen3:14b-q4_K_M
+python scripts/stack.py gpu exec ollama ollama pull gpt-oss:20b
+python scripts/stack.py gpu exec ollama ollama pull qwen3.5:27b-q4_K_M
 ```
 
 Refresh the dashboard after pulling. **Missing** means the exact tag was absent. **Unknown** means local availability could not be confirmed. Both block launch. **Installed** verifies the local tag, not its accuracy or speed. See [V3 registry and hardware checks](docs/V3.md).
@@ -128,4 +133,4 @@ To make an import file, run `python -c "import json,pathlib; from backend.data i
 - [API](docs/SPEC.md), [architecture](docs/ARCHITECTURE.md), [task log](docs/TASKS.md) and [delivery](docs/DELIVERY.md) explain how the pieces fit. Machine-readable OpenAPI is available at `/openapi.json`.
 - [MIT](LICENSE) applies to project code. Review [third-party notices](NOTICE.md) before distribution.
 
-Planning estimates are 16 GB RAM for CPU trials, 32 GB RAM with 8 GB VRAM recommended and 15–30 GB free storage. These are provisional. CPU inference and minimum hardware have not been validated.
+For the original small profiles, plan for 16 GB RAM for CPU trials, or 32 GB RAM with 8 GB VRAM and 15 to 30 GB free storage. See [larger profile requirements](docs/V3.4.md) before downloading. These are provisional. CPU inference and minimum hardware have not been validated.

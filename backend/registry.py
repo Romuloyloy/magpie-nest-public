@@ -8,14 +8,28 @@ from http.client import HTTPConnection, HTTPException
 from urllib.parse import urlsplit
 
 
-def _profile(model_id, family, size, tag, experimental=False):
+def _profile(
+    model_id,
+    family,
+    size,
+    tag,
+    experimental=False,
+    *,
+    download=None,
+    placement=None,
+    quantization="Q4_K_M",
+    think=False,
+):
     return {
         "id": model_id,
         "label": f"{family} {size}",
         "tag": tag,
         "family": family,
         "size": size,
-        "quantization": "Q4_K_M",
+        "quantization": quantization,
+        "download": download,
+        "placement": placement,
+        "think": think,
         "source": f"https://ollama.com/library/{tag}",
         "license": "Apache-2.0",
         "experimental": experimental,
@@ -34,11 +48,76 @@ MODELS = {
         "ministral-3:8b-instruct-2512-q4_K_M",
         True,
     ),
+    "qwen35-9b": _profile(
+        "qwen35-9b",
+        "Qwen3.5",
+        "9B",
+        "qwen3.5:9b-q4_K_M",
+        True,
+        download="6.6 GB",
+        placement="Tight on 8 GB VRAM. CPU offload possible.",
+    ),
+    "gemma4-12b": _profile(
+        "gemma4-12b",
+        "Gemma 4",
+        "12B",
+        "gemma4:12b-it-q4_K_M",
+        True,
+        download="8.0 GB",
+        placement="Expect CPU offload on 8 GB VRAM.",
+    ),
+    "qwen3-14b": _profile(
+        "qwen3-14b",
+        "Qwen3",
+        "14B",
+        "qwen3:14b-q4_K_M",
+        True,
+        download="9.3 GB",
+        placement="Expect CPU offload on 8 GB VRAM.",
+    ),
+    "gpt-oss-20b": _profile(
+        "gpt-oss-20b",
+        "GPT-OSS",
+        "20B",
+        "gpt-oss:20b",
+        True,
+        download="14 GB",
+        quantization="MXFP4",
+        think="low",
+        placement="Sparse MoE. Substantial CPU offload on 8 GB VRAM.",
+    ),
+    "qwen35-27b": _profile(
+        "qwen35-27b",
+        "Qwen3.5",
+        "27B",
+        "qwen3.5:27b-q4_K_M",
+        True,
+        download="17 GB",
+        placement="High memory demand. Avoid on 8 GB VRAM with a 16 GB container budget.",
+    ),
 }
+
+THINK_BY_TAG = {p["tag"]: p["think"] for p in MODELS.values()}
 
 
 # Reference checks are valid only for the exact local artifact originally measured.
 REFERENCE = {
+    "f38aa0c53da5f8c49d08c43a99df24ff53167fe68e24664a7777288e7656fdfe": (
+        "gpt-oss-20b",
+        "One local extraction smoke passed at 4096 context with low reasoning. Mixed placement by reported bytes.",
+    ),
+    "bdbd181c33f2ed1b31c972991882db3cf4d192569092138a7d29e973cd9debe8": (
+        "qwen3-14b",
+        "One local extraction smoke passed at 4096 context. About 60% GPU and 40% CPU by resident bytes.",
+    ),
+    "6114515d63c17436a7c0417d82820ac65ad643e2806c5a3c89cb62846436ed0b": (
+        "gemma4-12b",
+        "One local extraction smoke passed at 4096 context with CPU offload (32/49 main layers on GPU).",
+    ),
+    "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90": (
+        "qwen35-9b",
+        "One local extraction smoke passed at 4096 context. All model bytes on GPU.",
+    ),
     "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04": (
         "qwen35-4b",
         "One checkout test on an 8 GB GPU at 4096 context: 100% GPU, 45.48 s cold.",

@@ -19,8 +19,10 @@ function Models({ models }: { models: Catalog["models"] }) {
 	return (
 		<>
 			<p>
-				All profiles support all ten categories in Workbench. Only IT triage
-				offers runbooks. Browsing never loads or downloads a model.
+				Workbench offers all ten categories for each profile. Installation does
+				not verify inference. Runtime notes apply only to a matching artifact.
+				Only IT triage offers runbooks. Browsing never loads or downloads a
+				model.
 			</p>
 			<div className="lib-models">
 				{models.map((m) => (
@@ -38,12 +40,29 @@ function Models({ models }: { models: Catalog["models"] }) {
 							<dd>{m.size}</dd>
 							<dt>Quantization</dt>
 							<dd>{m.quantization}</dd>
+							{m.download && (
+								<>
+									<dt>Download</dt>
+									<dd>About {m.download}</dd>
+								</>
+							)}
+							<dt>Thinking</dt>
+							<dd>
+								{m.think === "low"
+									? "Low (required reasoning)"
+									: "Off requested"}
+							</dd>
 							<dt>License</dt>
 							<dd>{m.license}</dd>
 							<dt>Source</dt>
 							<dd>{m.source}</dd>
 						</dl>
-						<p>{m.runtime}</p>
+						{m.placement && <p>{m.placement}</p>}
+						<p>
+							{m.status === "fake"
+								? "Local inventory unchecked in simulation."
+								: m.runtime}
+						</p>
 					</article>
 				))}
 			</div>

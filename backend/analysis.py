@@ -10,6 +10,8 @@ from http.client import HTTPConnection, HTTPException
 from urllib.parse import urlsplit
 from uuid import uuid4
 
+from .registry import THINK_BY_TAG
+
 PROMPT_VERSION = "triage-v2"
 IMPACT = {
     "full outage": "critical",
@@ -244,7 +246,7 @@ def payload(model, context, prompt, schema):
         "prompt": prompt,
         "format": schema,
         "stream": False,
-        "think": False,
+        "think": THINK_BY_TAG.get(model, False),
         "keep_alive": "30s",
         "options": {
             "temperature": 0,

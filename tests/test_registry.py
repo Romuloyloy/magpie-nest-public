@@ -33,9 +33,9 @@ def test_catalog(connection):
         "installed",
         "unknown",
         "unknown",
-        "missing",
+        *(["missing"] * 6),
     ]
-    assert [p["digest"] for p in profiles] == ["a" * 64, None, None, None]
+    assert [p["digest"] for p in profiles] == ["a" * 64] + [None] * 8
     assert "unrelated" not in json.dumps(profiles)
 
 
@@ -66,9 +66,19 @@ def test_no_network(connection, monkeypatch):
 
 
 def test_matrix(monkeypatch):
-    assert list(registry.MODELS) == ["4b", "8b", "qwen35-4b", "ministral3-8b"]
+    assert list(registry.MODELS) == [
+        "4b",
+        "8b",
+        "qwen35-4b",
+        "ministral3-8b",
+        "qwen35-9b",
+        "gemma4-12b",
+        "qwen3-14b",
+        "gpt-oss-20b",
+        "qwen35-27b",
+    ]
     assert registry.arm("4b", False) == "control"
-    assert len(registry.ARMS) == 8
+    assert len(registry.ARMS) == 18
     with pytest.raises(ValueError):
         registry.arm("custom", True)
     incident = data.generate("checkout", 0)
@@ -86,11 +96,10 @@ def test_matrix(monkeypatch):
         assert ("No operational report" in grade["reason"]) == (not rag)
 
 
-def test_reference_requires_matching_profile_and_digest(connection):
+@pytest.mark.parametrize("digest,profile", registry.REFERENCE.items())
+def test_reference_requires_matching_profile_and_digest(connection, digest, profile):
     _, response = connection
-    digest = next(
-        d for d, (key, _) in registry.REFERENCE.items() if key == "ministral3-8b"
-    )
+    key, note = profile
     response.read.return_value = json.dumps(
         {
             "models": [
@@ -99,5 +108,36 @@ def test_reference_requires_matching_profile_and_digest(connection):
         }
     ).encode()
     rows = registry.catalog(False)
-    assert "6% CPU" in rows[-1]["runtime"]
-    assert all(p["runtime"] == "Untested" for p in rows[:-1])
+    assert [p["id"] for p in rows if p["runtime"] != "Untested"] == [key]
+    assert next(p["runtime"] for p in rows if p["id"] == key) == note
+
+
+@pytest.mark.parametrize(
+    "key,tag,quant,think",
+    [
+        ("qwen35-9b", "qwen3.5:9b-q4_K_M", "Q4_K_M", False),
+        ("gemma4-12b", "gemma4:12b-it-q4_K_M", "Q4_K_M", False),
+        ("qwen3-14b", "qwen3:14b-q4_K_M", "Q4_K_M", False),
+        ("gpt-oss-20b", "gpt-oss:20b", "MXFP4", "low"),
+        ("qwen35-27b", "qwen3.5:27b-q4_K_M", "Q4_K_M", False),
+    ],
+)
+def test_larger_local_profiles(connection, key, tag, quant, think):
+    _, response = connection
+    p = registry.MODELS[key]
+    assert p["tag"] == tag and p["quantization"] == quant
+    assert p["source"] == "https://ollama.com/library/" + tag
+    assert p["experimental"] and p["download"] and p["placement"]
+    assert p["license"] == "Apache-2.0"
+    assert p["think"] == think
+    local = {"name": tag, "digest": "a" * 64}
+    for rows, expected in [
+        ([local], "installed"),
+        ([dict(local, remote_model="remote")], "unknown"),
+        ([dict(local, name=tag + "-cloud")], "missing"),
+        ([local, local], "unknown"),
+    ]:
+        response.read.return_value = json.dumps({"models": rows}).encode()
+        row = next(m for m in registry.catalog(False) if m["id"] == key)
+        assert row["status"] == expected and row["runtime"] == "Untested"
+    assert analysis.payload(tag, 4096, "example", {})["think"] == think

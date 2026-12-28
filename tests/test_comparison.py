@@ -58,11 +58,15 @@ def run_matrix(monkeypatch):
                 assert "coverage" not in trial
             bodies[payload["model"]] = body
 
-        # All current profiles share decoding settings. Only the tag may differ.
+        # Only the tag and the mandatory GPT-OSS reasoning level may differ.
         assert set(bodies) == {p["tag"] for p in profiles}
         first = json.loads(next(iter(bodies.values())))
         for tag, body in bodies.items():
-            assert json.loads(body) == {**first, "model": tag}
+            assert json.loads(body) == {
+                **first,
+                "model": tag,
+                "think": "low" if tag == "gpt-oss:20b" else False,
+            }
         return bodies
 
     return run

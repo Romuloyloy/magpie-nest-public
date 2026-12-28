@@ -26,6 +26,9 @@ const catalog: Catalog = {
 			status: "unknown",
 			digest: null,
 			runtime: "Untested",
+			download: "14 GB",
+			placement: "Substantial CPU offload.",
+			think: "low",
 		},
 	],
 	case_suites: [
@@ -96,6 +99,9 @@ it("distinguishes unknown availability and escapes case text without launching",
 	fireEvent.click(screen.getByRole("button", { name: /Models/ }));
 	expect(screen.getByText("Availability unknown")).toBeTruthy();
 	expect(screen.getByText("test:4b")).toBeTruthy();
+	expect(screen.getByText("About 14 GB")).toBeTruthy();
+	expect(screen.getByText(/Low .*required reasoning/)).toBeTruthy();
+	expect(screen.getByText(/Substantial CPU offload/)).toBeTruthy();
 	expect(fetcher).toHaveBeenCalledTimes(1);
 	expect(fetcher).toHaveBeenCalledWith(
 		"/api/v1/library/grounded/missing",
