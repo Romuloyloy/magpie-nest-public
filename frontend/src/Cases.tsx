@@ -1,15 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Upload, Trash2 } from "lucide-react";
-import { api, ApiError, type Catalog } from "./api";
+import { Plus, Upload, Trash2 } from "lucide-react";
+import { api, type Catalog } from "./api";
 import { CaseDetail } from "./Library";
+import { CategoryEditor, portable, failure, Contents } from "./CategoryEditor";
 import "./cases.css";
 
-type CategoryFile = {
-	version: string;
-	name: string;
-	instruction: string;
-	cases: { id: string; title: string; input: string; expected: string }[];
-};
+import type { CategoryFile } from "./CategoryEditor";
 type Suite = Catalog["case_suites"][number];
 
 const prompt = `Create one original synthetic benchmark category for the topic below. Return only a UTF-8 JSON object (no Markdown, comments or extra keys), at most 49152 bytes. Follow this shape:
@@ -19,36 +15,6 @@ Use a unique name up to 80 characters without surrounding whitespace. Write one 
 
 Only instruction and input reach the model as task data. The app supplies the JSON answer wrapper. Specify a single unambiguous answer format. Check each expected string independently, including capitalization, punctuation and spaces. Do not reveal the solution in the instruction or input.
 Topic and desired difficulty: `;
-
-function failure(e: unknown) {
-	return e instanceof ApiError
-		? e.message
-		: "Request interrupted. Refresh to check saved categories before retrying.";
-}
-
-function Contents({ data }: { data: CategoryFile }) {
-	return (
-		<div className="stack">
-			<strong>
-				{data.name} / {data.cases.length}{" "}
-				{data.cases.length === 1 ? "case" : "cases"}
-			</strong>
-			<small>{data.version} / exact-text-v1</small>
-			<div>
-				Shared instruction<pre>{data.instruction}</pre>
-			</div>
-			{data.cases.map((c) => (
-				<details key={c.id}>
-					<summary>
-						{c.title} / {c.id}
-					</summary>
-					Input<pre>{c.input}</pre>
-					Expected answer<pre>{JSON.stringify(c.expected)}</pre>
-				</details>
-			))}
-		</div>
-	);
-}
 
 function ImportForm({
 	done,
@@ -195,7 +161,15 @@ function ImportForm({
 	);
 }
 
-function Saved({ id }: { id: string }) {
+function Saved({
+	id,
+	extend,
+	disabled,
+}: {
+	id: string;
+	extend: (file: CategoryFile) => void;
+	disabled: boolean;
+}) {
 	const [data, setData] = useState<CategoryFile>();
 	const [error, setError] = useState("");
 	useEffect(() => {
@@ -213,7 +187,40 @@ function Saved({ id }: { id: string }) {
 	}, [id]);
 	if (error) return <p role="alert">{error} Close and reopen to retry.</p>;
 	return data ? (
-		<Contents data={data} />
+		<>
+			<Contents data={data} />
+			<div className="between">
+				<button
+					type="button"
+					className="secondary"
+					onClick={() => {
+						const url = URL.createObjectURL(
+							new Blob([JSON.stringify(portable(data))], {
+								type: "application/json",
+							}),
+						);
+						const link = document.createElement("a");
+						link.href = url;
+						link.download = "magpie-category.json";
+						link.click();
+						setTimeout(() => URL.revokeObjectURL(url), 1000);
+					}}
+				>
+					Export JSON
+				</button>
+				{data.cases.length < 50 ? (
+					<button
+						type="button"
+						disabled={disabled}
+						onClick={() => extend(portable(data))}
+					>
+						Create a copy with more cases
+					</button>
+				) : (
+					<small>Full category (50 cases)</small>
+				)}
+			</div>
+		</>
 	) : (
 		<p role="status">Loading category...</p>
 	);
@@ -264,12 +271,26 @@ function Core({ suite, catalog }: { suite: Suite; catalog: Catalog }) {
 export function Cases({
 	catalog,
 	refresh,
+	onEditing,
 }: {
 	catalog: Catalog;
 	refresh: () => void;
+	onEditing?: (editing: boolean) => void;
 }) {
 	const core = catalog.case_suites.filter((s) => !s.imported);
 	const imports = catalog.case_suites.filter((s) => s.imported);
+	const [editor, setEditor] = useState<{ source?: CategoryFile }>();
+	function start(source?: CategoryFile) {
+		setEditor({ source });
+		onEditing?.(true);
+		announce("");
+		warn("");
+	}
+	function close() {
+		setEditor(undefined);
+		onEditing?.(false);
+		heading.current?.focus();
+	}
 	const [saving, lock] = useState(false);
 	const [adding, setAdding] = useState(false);
 	const [open, setOpen] = useState("");
@@ -285,9 +306,9 @@ export function Cases({
 
 	function done(message: string) {
 		setAdding(false);
+		close();
 		warn("");
 		announce(message);
-		heading.current?.focus();
 		refresh();
 	}
 
@@ -310,21 +331,32 @@ export function Cases({
 			<section className="panel stack">
 				<div className="between">
 					<h2 ref={heading} tabIndex={-1}>
-						Imported categories ({imports.length}/32)
+						My categories ({imports.length}/32)
 					</h2>
-					<button
-						type="button"
-						aria-expanded={adding}
-						disabled={deleting || saving}
-						onClick={() => {
-							setAdding(!adding);
-							announce("");
-							warn("");
-						}}
-					>
-						<Upload aria-hidden />
-						{adding ? "Close import" : "Import category"}
-					</button>
+					<div className="between">
+						<button
+							type="button"
+							disabled={deleting || adding || !!editor}
+							onClick={() => start()}
+						>
+							<Plus aria-hidden />
+							Create category
+						</button>
+						<button
+							type="button"
+							className="secondary"
+							aria-expanded={adding}
+							disabled={deleting || saving || !!editor}
+							onClick={() => {
+								setAdding(!adding);
+								announce("");
+								warn("");
+							}}
+						>
+							<Upload aria-hidden />
+							{adding ? "Close import" : "Import category"}
+						</button>
+					</div>
 				</div>
 				<p>
 					Saved locally. Choose a category in <a href="#workbench">Workbench</a>{" "}
@@ -337,10 +369,13 @@ export function Cases({
 					</p>
 				)}
 				{adding && <ImportForm done={done} lock={lock} />}
-				{!adding && !imports.length && (
+				{editor && (
+					<CategoryEditor source={editor.source} close={close} done={done} />
+				)}
+				{!adding && !editor && !imports.length && (
 					<p>
-						No imported categories yet. Open Import category for an example and
-						instructions.
+						No imported categories yet. Create a category here or open Import
+						category for a JSON example and instructions.
 					</p>
 				)}
 				{imports.map((s) => (
@@ -357,7 +392,7 @@ export function Cases({
 							<button
 								type="button"
 								className="secondary"
-								disabled={deleting || adding}
+								disabled={deleting || adding || !!editor}
 								aria-label={`Delete ${s.label}`}
 								onClick={() => {
 									choose(s);
@@ -368,7 +403,13 @@ export function Cases({
 								<Trash2 aria-hidden /> Delete
 							</button>
 						</div>
-						{open === s.id && <Saved id={s.id} />}
+						{open === s.id && (
+							<Saved
+								id={s.id}
+								extend={start}
+								disabled={deleting || adding || !!editor}
+							/>
+						)}
 					</div>
 				))}
 			</section>

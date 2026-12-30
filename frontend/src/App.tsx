@@ -149,6 +149,7 @@ export function App({ initialStudio = true } = {}) {
   const evaluation = page === "evaluation";
   const archive = evaluation || page === "incidents";
   const heading = useRef<HTMLHeadingElement>(null);
+  const [editingCases, setEditingCases] = useState(false);
   const [visited, setVisited] = useState(studio);
   const [revision, setRevision] = useState(0);
   const [modelRefresh, setModelRefresh] = useState(0);
@@ -364,9 +365,12 @@ export function App({ initialStudio = true } = {}) {
             <Workbench catalog={catalog} revision={revision} />
           </div>
         )}
-        {page === "cases" ? (
-          catalog && <Cases catalog={catalog} refresh={refresh} />
-        ) : page === "models" ? <Models key={modelRefresh} /> : page === "pipeline" ? <Pipeline fake={catalog?.model === "fake"} /> : page === "library" ? (
+        {catalog && (page === "cases" || editingCases) && (
+          <div hidden={page !== "cases"}>
+            <Cases catalog={catalog} refresh={refresh} onEditing={setEditingCases} />
+          </div>
+        )}
+        {page === "cases" ? null : page === "models" ? <Models key={modelRefresh} /> : page === "pipeline" ? <Pipeline fake={catalog?.model === "fake"} /> : page === "library" ? (
           catalog && <Library catalog={catalog} />
         ) : studio ? null : evaluation ? (
           !busy && !error && <Evaluation rows={rows} />

@@ -216,3 +216,131 @@ it("runs direct imported cases by ID and requires explicit recovery after deleti
 		expect(screen.getByText("Start run").hasAttribute("disabled")).toBe(false),
 	);
 });
+
+function fill(label: string, value: string) {
+	fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+function startDraft() {
+	fireEvent.click(screen.getByText("Create category"));
+	fill("Category name", "Word length");
+	fill("Shared instruction", "Count letters.");
+	fill("Case title", "Short");
+	fill("Input", "fern");
+	fill("Expected exact text", " 4 ");
+}
+
+it("saves only the validated document, preserves spaces and never recycles IDs", async () => {
+	const fetcher = vi.fn(async (_path: string, _options: RequestInit) =>
+		Response.json({}),
+	);
+	vi.stubGlobal("fetch", fetcher);
+	const refresh = vi.fn();
+	render(<Cases catalog={catalog} refresh={refresh} />);
+	startDraft();
+	fireEvent.click(screen.getByText("Add case"));
+	fireEvent.change(screen.getAllByLabelText("Case title")[1], {
+		target: { value: "short" },
+	});
+	expect(screen.getByText(/Duplicate title/)).toBeTruthy();
+	fireEvent.click(screen.getByLabelText("Remove case 2"));
+	fireEvent.click(screen.getByText("Add case"));
+	expect(screen.getByText("Case 2 / case-3")).toBeTruthy();
+	fireEvent.click(screen.getByLabelText("Remove case 2"));
+	fireEvent.click(screen.getByText("Validate and preview"));
+	await screen.findByText("Save category");
+	fill("Input", "tree");
+	expect(screen.queryByText("Save category")).toBeNull();
+	fireEvent.click(screen.getByText("Validate and preview"));
+	fireEvent.click(await screen.findByText("Save category"));
+	await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+	expect(fetcher.mock.calls.map(([path]) => path)).toEqual([
+		"/api/v1/categories/validate",
+		"/api/v1/categories/validate",
+		"/api/v1/categories",
+	]);
+	const body = fetcher.mock.calls[2][1].body;
+	expect(body).toBe(fetcher.mock.calls[1][1].body);
+	expect(JSON.parse(String(body))).toEqual({
+		version: file.version,
+		name: "Word length",
+		instruction: "Count letters.",
+		cases: [{ title: "Short", id: "case-1", input: "tree", expected: " 4 " }],
+	});
+});
+
+it("drops a late preview and focuses an invalid field without losing the draft", async () => {
+	let resolve!: (response: Response) => void;
+	const slow = new Promise<Response>((r) => {
+		resolve = r;
+	});
+	const fetcher = vi
+		.fn()
+		.mockReturnValueOnce(slow)
+		.mockResolvedValueOnce(
+			Response.json(
+				{ detail: "cases[0].expected must fit 120 UTF-8 bytes." },
+				{ status: 422 },
+			),
+		);
+	vi.stubGlobal("fetch", fetcher);
+	render(<Cases catalog={catalog} refresh={vi.fn()} />);
+	startDraft();
+	fireEvent.click(screen.getByText("Validate and preview"));
+	fill("Expected exact text", "é".repeat(61));
+	resolve(Response.json({}));
+	await slow;
+	fireEvent.click(screen.getByText("Validate and preview"));
+	await screen.findByText("Case 1 expected must fit 120 UTF-8 bytes.");
+	await waitFor(() =>
+		expect(document.activeElement).toBe(
+			screen.getByLabelText("Expected exact text"),
+		),
+	);
+	expect(screen.queryByText("Save category")).toBeNull();
+	fill("Input", "é".repeat(25000));
+	fireEvent.click(screen.getByText("Validate and preview"));
+	expect(screen.getByRole("alert").textContent).toContain("48 KiB");
+	expect(fetcher).toHaveBeenCalledTimes(2);
+});
+
+it("extends a read-only copy without a database ID and recovers from a save conflict", async () => {
+	const original = { ...file, id, cases: [{ ...file.cases[0], id: "case-1" }] };
+	const fetcher = vi
+		.fn()
+		.mockResolvedValueOnce(Response.json(original))
+		.mockResolvedValueOnce(Response.json({}))
+		.mockResolvedValueOnce(
+			Response.json(
+				{ detail: "category.name is already imported." },
+				{ status: 409 },
+			),
+		);
+	vi.stubGlobal("fetch", fetcher);
+	render(<Cases catalog={catalog} refresh={vi.fn()} />);
+	fireEvent.click(screen.getByText("Markup (3)"));
+	fireEvent.click(await screen.findByText("Create a copy with more cases"));
+	expect(
+		screen.getByLabelText(/Shared instruction/).hasAttribute("readonly"),
+	).toBe(true);
+	fill("Category name (choose a new name)", "MARKUP");
+	fill("Case title", "Empty");
+	fill("Input", "text");
+	fill("Expected exact text", "0");
+	fireEvent.click(screen.getByText("Validate and preview"));
+	expect(screen.getByRole("alert").textContent).toContain("different");
+	fill("Category name (choose a new name)", "Markup expanded");
+	fireEvent.click(screen.getByText("Validate and preview"));
+	fireEvent.click(await screen.findByText("Save category"));
+	await screen.findByText(/already imported/);
+	expect(screen.queryByText("Save category")).toBeNull();
+	expect(screen.getByDisplayValue("Markup expanded")).toBeTruthy();
+	const body = JSON.parse(fetcher.mock.calls[2][1].body);
+	expect(body).toEqual({
+		...file,
+		name: "Markup expanded",
+		cases: [
+			...original.cases,
+			{ id: "case-2", title: "Empty", input: "text", expected: "0" },
+		],
+	});
+});

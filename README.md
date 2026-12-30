@@ -5,11 +5,19 @@ Compare local models on [ten synthetic benchmarks](docs/V3.2.md). In the IT work
 ## Explore the workspace
 
 - **Workbench** starts comparisons and holds locally saved runs. Switching pages keeps your current setup until you reload.
-- **Cases** lists the read-only Core Set and lets you [import your own category](#import-a-category).
+- **Cases** lists the read-only Core Set and lets you [create](#create-a-category) or [import](#import-a-category) a local category.
 - **Library** lets you filter 94 built-in examples and inspect inputs, answer keys and available IT guides. Switch to **Models** to check installed tags, quantization, sources and licenses. Browsing never starts inference.
 - **Pipeline & Project** explains retrieval, prompts, validation and grading. Expand the setup and development notes for deployment and testing details.
 
 The original IT screens remain under the footer links [Saved incidents](http://localhost:8040/#incidents) and [Frozen evaluation](http://localhost:8040/#evaluation). The archive is separate from Workbench history.
+
+## Create a category
+
+1. Open **Cases** and choose **Create category**. Give it a unique name and one shared instruction. For example, ask the model to count letters and reply with digits only.
+2. Give each case a title, an input such as `fern` and the expected exact text `4`. Use **Add case** for more examples. Use original synthetic data only. Drafts stay in this tab's memory while you navigate. Reloading or closing the tab loses unsaved work.
+3. Choose **Validate and preview**. Check your answers, including spaces and capitalization, then **Save category**. The app checks the format and uses your answers as the grading key. It cannot verify their correctness. Choose the category in **Workbench**.
+
+Open a saved local category and choose **Create a copy with more cases** to extend it under a new name. Original cases, IDs and shared instruction carry over unchanged. Saved runs still refer to the original category. **Export JSON** downloads a portable file, including answers, without the local database ID. The editor and importer share the same limits and grader.
 
 ## Import a category
 
