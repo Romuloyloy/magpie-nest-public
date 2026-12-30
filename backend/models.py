@@ -1,4 +1,4 @@
-"""One in-process operation, serialized with both inference entry points."""
+"""One in-process FIFO worker, serialized with both inference entry points."""
 
 import json
 import os
@@ -18,6 +18,8 @@ router = APIRouter()
 # Immutable snapshots, replaced atomically by the sole writer. Inventory is
 # authoritative after restart, never replay a download or removal automatically.
 job = None
+queue = []
+outcomes = {}
 control = Lock()
 transport = None
 
@@ -69,14 +71,36 @@ class Change(BaseModel):
     confirm_digest: str | None = None
 
 
+@router.delete("/models/queue")
+def dequeue(request: Cancel):
+    global outcomes
+    # A waiting action must never become an unconfirmed active cancellation.
+    with control:
+        for entry in queue:
+            if entry["operation"] == request.operation:
+                queue.remove(entry)
+                # Invalidate duplicate POSTs still checking inventory for this tag.
+                result = {**entry, "active": False, "message": "Removed from queue."}
+                outcomes = {**outcomes, entry["id"]: result}
+                return entry
+    raise HTTPException(409, "No longer waiting. Check the current download.")
+
+
 @router.get("/models")
 def status():
-    before = job
-    rows = registry.catalog(os.getenv("MODEL_PROVIDER") == "fake")
-    # If the operation finished during discovery, sample inventory again.
-    if before is not job and job and not job["active"]:
-        rows = registry.catalog(False)
-    return {"profiles": rows, "job": job}
+    fake = os.getenv("MODEL_PROVIDER") == "fake"
+    with control:
+        before = outcomes
+    rows = registry.catalog(fake)
+    with control:
+        return {
+            "profiles": rows,
+            "job": job,
+            "queue": queue.copy(),
+            "outcomes": outcomes,
+            # A completion during discovery can make even an idle snapshot stale.
+            "refresh": before is not outcomes,
+        }
 
 
 def stream(response):
@@ -118,11 +142,16 @@ def stream(response):
     raise ValueError("Incomplete download")
 
 
-def perform(change):
+def perform(change, queued):
     global job, transport
     pull = change.action == "download"
     tag = registry.MODELS[change.id]["tag"]
-    message = "Change unverified. Check Ollama, disk space and network, then refresh before retrying."
+    if queued:
+        current = registry._inventory()
+        if current is None or tag in current:
+            if current and current.get(tag):
+                return "Skipped. Already installed."
+            return "Skipped. Could not verify installation. Refresh and retry."
     try:
         with registry.connection(120) as conn:
             if pull:
@@ -139,7 +168,7 @@ def perform(change):
             )
             response = conn.getresponse()
             if response.status != 200:
-                return
+                raise ValueError
             if pull:
                 stream(response)
     except Exception:
@@ -155,73 +184,107 @@ def perform(change):
                 "completed": None,
                 "message": "Checking installation",
             }
+    actual = registry._inventory()
+    if actual is not None:
+        if pull and actual.get(tag):
+            return "Installed before cancellation" if job["canceling"] else "Installed"
+        if tag not in actual:
+            if not pull:
+                return "Removed"
+            if job["canceling"]:
+                return "Download canceled. Ollama may keep partial data for retry."
+    return "Change unverified. Check Ollama, disk space and network, then refresh before retrying."
+
+
+def active_job(entry, action):
+    return {
+        **entry,
+        "action": action,
+        "canceling": False,
+        "finalizing": False,
+        "total": None,
+        "completed": None,
+        "active": True,
+        "message": "Connecting to Ollama" if action == "download" else "Removing",
+    }
+
+
+def drain(change):
+    global job, outcomes
+    queued = False
+    while True:
         try:
-            actual = registry._inventory()
-            if actual is not None:
-                if pull and actual.get(tag):
-                    message = (
-                        "Installed before cancellation"
-                        if job["canceling"]
-                        else "Installed"
-                    )
-                elif tag not in actual:
-                    if not pull:
-                        message = "Removed"
-                    elif job["canceling"]:
-                        message = (
-                            "Download canceled. Ollama may keep partial data for retry."
-                        )
-        finally:
-            with control:
-                job = {**job, "active": False, "message": message}
-            gate.release()
+            message = perform(change, queued)
+        except Exception:
+            message = "Change unverified. Check local services and refresh."
+        with control:
+            job = {**job, "active": False, "message": message}
+            outcomes = {**outcomes, change.id: job}
+            if not queue:
+                gate.release()
+                return
+            # Keep the inference gate through promotion, including inventory checks.
+            job = active_job(queue.pop(0), "download")
+            change = Change(id=job["id"], action="download")
+            queued = True
 
 
 @router.post("/models", status_code=202)
 def change_model(change: Change):
-    global job
+    global job, outcomes
     if (
         change.id not in registry.MODELS
         or os.getenv("MODEL_PROVIDER", "ollama") != "ollama"
     ):
         raise HTTPException(422, "Choose a curated local model in Ollama mode.")
-    if not gate.acquire(False):
+    tag = registry.MODELS[change.id]["tag"]
+    pull = change.action == "download"
+    with control:
+        previous = outcomes.get(change.id)
+        if (job and job["active"] and job["id"] == change.id) or any(
+            item["id"] == change.id for item in queue
+        ):
+            raise HTTPException(409, "This model is already being changed.")
+    current = registry._inventory()
+    if current is None:
         raise HTTPException(
-            409, "A run or model change is in progress. Refresh and retry later."
+            503, "Cannot reach local inventory. Check Ollama and refresh."
         )
-    previous = job
-    try:
-        tag = registry.MODELS[change.id]["tag"]
-        current = registry._inventory()
-        if current is None:
-            raise HTTPException(
-                503, "Cannot reach local inventory. Check Ollama and refresh."
-            )
-        if change.action == "download":
-            valid = tag not in current and change.confirm_digest is None
-        else:
-            valid = change.confirm_digest and current.get(tag) == change.confirm_digest
-        if not valid:
+    if pull:
+        valid = tag not in current and change.confirm_digest is None
+    else:
+        valid = change.confirm_digest and current.get(tag) == change.confirm_digest
+
+    entry = {"id": change.id, "operation": uuid4().hex}
+    with control:
+        if not valid or previous is not outcomes.get(change.id):
             raise HTTPException(
                 409, "Model state changed or unverified. Refresh before trying again."
             )
-        job = {
-            "operation": uuid4().hex,
-            "action": change.action,
-            "canceling": False,
-            "finalizing": False,
-            "total": None,
-            "completed": None,
-            "active": True,
-            "id": change.id,
-            "message": "Connecting to Ollama"
-            if change.action == "download"
-            else "Removing",
-        }
-        started = job
-        Thread(target=perform, args=(change,), daemon=True).start()
+        if pull and job and job["active"] and job["action"] == "download":
+            # Unique curated tags bound both the queue and outcome history.
+            if any(registry.MODELS[item["id"]]["tag"] == tag for item in [job, *queue]):
+                raise HTTPException(409, "Already downloading or queued.")
+            queue.append(entry)
+            return entry
+        if not gate.acquire(False):
+            raise HTTPException(
+                409, "A run or model change is in progress. Refresh and retry later."
+            )
+        job = started = active_job(entry, change.action)
+    try:
+        Thread(target=drain, args=(change,), daemon=True).start()
         return started
     except Exception:
-        job = previous
-        gate.release()
-        raise
+        with control:
+            outcomes = outcomes.copy()
+            for item in [job, *queue]:
+                outcomes[item["id"]] = {
+                    **item,
+                    "active": False,
+                    "message": "Unable to start. Retry manually.",
+                }
+            job = outcomes[change.id]
+            queue.clear()
+            gate.release()
+        raise HTTPException(503, "Unable to start. Retry manually.") from None

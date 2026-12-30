@@ -1,4 +1,5 @@
 import json
+from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import Mock
 
 import pytest
@@ -18,6 +19,9 @@ remove = {"id": "4b", "action": "remove", "confirm_digest": digest}
 def runtime(monkeypatch):
     monkeypatch.setenv("MODEL_PROVIDER", "ollama")
     monkeypatch.setattr(models, "job", None)
+    monkeypatch.setattr(models, "queue", [])
+    monkeypatch.setattr(models, "outcomes", {})
+    monkeypatch.setattr(models, "gate", models.Lock())
     monkeypatch.setattr(
         models, "Thread", lambda target, args, daemon: Mock(start=lambda: target(*args))
     )
@@ -170,3 +174,111 @@ def test_cancel_transfer(runtime, installed):
         ).status_code
         == 409
     )
+
+
+def test_fifo_handoff_and_stale_dequeue(runtime, monkeypatch):
+    inventory, conn = runtime
+    workers = []
+
+    def spawn(target, args, daemon):
+        return Mock(start=lambda: workers.append(lambda: target(*args)))
+
+    monkeypatch.setattr(models, "Thread", spawn)
+    first = client.post("models", json=pull).json()
+
+    def add(_):
+        return client.post("models", json=dict(pull, id="8b")).status_code
+
+    with ThreadPoolExecutor(4) as pool:
+        assert sorted(pool.map(add, range(4))) == [202, 409, 409, 409]
+    (second,) = client.get("models").json()["queue"]
+
+    def drop(entry, **kwargs):
+        return client.request(
+            "DELETE", "models/queue", json={"operation": entry["operation"]}, **kwargs
+        ).status_code
+
+    discard = client.post("models", json=dict(pull, id="qwen35-4b")).json()
+    assert drop(discard, headers={"sec-fetch-site": "cross-site"}) == 422
+    assert client.request("DELETE", "models/queue", content="{}").status_code == 422
+    assert drop(discard) == 200
+    assert drop(discard) == 409
+    skip = client.post("models", json=dict(pull, id="gemma4-12b")).json()
+    last = client.post("models", json=dict(pull, id="qwen3-14b")).json()
+    assert client.get("models").json()["queue"] == [second, skip, last]
+    inventory.return_value = {registry.MODELS[skip["id"]]["tag"]: digest}
+    assert client.post("models", json=dict(remove, id=skip["id"])).status_code == 409
+    assert len(workers) == 1
+    observed = []
+
+    def events():
+        observed.append((models.job["operation"], models.gate.locked()))
+        yield b'{"error":"private"}'
+        observed.append((models.job["operation"], models.gate.locked()))
+        observed.append(drop(second))
+        observed.append(
+            client.request(
+                "DELETE", "models", json={"operation": first["operation"]}
+            ).status_code
+        )
+        observed.append(
+            client.request(
+                "DELETE", "models", json={"operation": second["operation"]}
+            ).status_code
+        )
+        yield b""
+        observed.append((models.job["operation"], models.gate.locked()))
+        inventory.return_value[registry.MODELS[last["id"]]["tag"]] = digest
+        yield b'{"status":"success"}'
+
+    conn.getresponse.return_value.readline.side_effect = events()
+    workers[0]()
+    assert observed == [
+        (first["operation"], True),
+        (second["operation"], True),
+        409,
+        409,
+        202,
+        (last["operation"], True),
+    ]
+    assert conn.request.call_count == 3
+    conn.sock.shutdown.assert_called_once()
+    status = client.get("models").json()
+    assert not status["queue"] and not models.gate.locked()
+    assert status["job"]["message"] == "Installed"
+    results = status["outcomes"]
+    assert "unverified" in results["4b"]["message"]
+    assert "canceled" in results["8b"]["message"]
+    assert "Skipped" in results[skip["id"]]["message"]
+    assert results[discard["id"]]["message"] == "Removed from queue."
+
+
+def test_delayed_duplicate_cannot_requeue_after_removal(runtime, monkeypatch):
+    inventory, _ = runtime
+    monkeypatch.setattr(models, "Thread", Mock())
+    client.post("models", json=pull)
+    duplicate = dict(pull, id="8b")
+
+    def interleave():
+        inventory.side_effect = None
+        entry = client.post("models", json=duplicate).json()
+        assert (
+            client.request(
+                "DELETE", "models/queue", json={"operation": entry["operation"]}
+            ).status_code
+            == 200
+        )
+        return {}
+
+    inventory.side_effect = interleave
+    assert client.post("models", json=duplicate).status_code == 409
+    assert not models.queue
+
+
+def test_refresh_if_completion_during_discovery(runtime, monkeypatch):
+    def finish(fake):
+        models.outcomes = {"4b": {"message": "Installed"}}
+        return []
+
+    monkeypatch.setattr(registry, "catalog", finish)
+    assert client.get("models").json()["refresh"]

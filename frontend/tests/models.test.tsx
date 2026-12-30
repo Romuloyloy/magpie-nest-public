@@ -148,3 +148,113 @@ it.each([true, false])(
 		);
 	},
 );
+
+it("queues, rejoins and drops a waiting entry without confirming or stopping the active pull", async () => {
+	const active = {
+		id: "4b",
+		operation: "one",
+		action: "download",
+		active: true,
+		message: "Downloading",
+	};
+	const waiting = { id: "8b", operation: "two" };
+	const profiles = [
+		{ ...profile, status: "missing" },
+		{ ...profile, id: "8b", label: "Medium", status: "missing" },
+		{ ...profile, id: "large", label: "Large", status: "installed" },
+	];
+	const snapshot = (queue: (typeof waiting)[]) => ({
+		ok: true,
+		json: async () => ({
+			profiles,
+			job: active,
+			queue,
+			outcomes: { "8b": { message: "Change unverified" } },
+		}),
+	});
+	const fetch = vi
+		.fn()
+		.mockResolvedValueOnce(snapshot([]))
+		.mockResolvedValueOnce(snapshot([waiting]))
+		.mockResolvedValueOnce(snapshot([waiting]))
+		.mockResolvedValueOnce(snapshot([waiting]))
+		.mockResolvedValue(snapshot([]));
+	vi.stubGlobal("fetch", fetch);
+	const first = render(<Models />);
+	await screen.findByText(/Last result: Change unverified/);
+	expect(
+		screen
+			.getByRole("button", { name: "Remove Large" })
+			.hasAttribute("disabled"),
+	).toBe(true);
+	fireEvent.click(
+		screen.getByRole("button", { name: "Queue download Medium" }),
+	);
+	await screen.findByText("Queued #1");
+	expect(fetch.mock.calls[1][1]).toMatchObject({
+		method: "POST",
+		body: JSON.stringify({ id: "8b", action: "download" }),
+	});
+	first.unmount();
+	render(<Models />);
+	fireEvent.click(
+		await screen.findByRole("button", { name: "Remove from queue: Medium" }),
+	);
+	await screen.findByRole("button", { name: "Queue download Medium" });
+	expect(fetch.mock.calls[4]).toMatchObject([
+		"/api/v1/models/queue",
+		{ method: "DELETE", body: JSON.stringify({ operation: "two" }) },
+	]);
+	expect(screen.queryByRole("dialog")).toBeNull();
+	expect(screen.getByRole("progressbar")).toBeTruthy();
+});
+
+it("withdraws stale confirmation when the next model starts", async () => {
+	const snapshot = (operation: string, id: string) => ({
+		ok: true,
+		json: async () => ({
+			profiles: [
+				{ ...profile, status: "missing" },
+				{ ...profile, id: "8b", label: "Medium", status: "missing" },
+			],
+			job: {
+				operation,
+				id,
+				action: "download",
+				active: true,
+				message: "Connecting",
+			},
+		}),
+	});
+	const fetch = vi
+		.fn()
+		.mockResolvedValueOnce(snapshot("one", "4b"))
+		.mockResolvedValue(snapshot("two", "8b"));
+	vi.stubGlobal("fetch", fetch);
+	render(<Models />);
+	mockDialog();
+	fireEvent.click(await screen.findByText("Cancel download"));
+	await screen.findByText(/can no longer be canceled/, {}, { timeout: 3000 });
+	expect(screen.queryByText("Confirm cancellation")).toBeNull();
+	expect(fetch.mock.calls.every(([, opts]) => opts.method === "GET")).toBe(
+		true,
+	);
+});
+
+it("refreshes an idle snapshot invalidated by a completion during discovery", async () => {
+	const fetch = vi
+		.fn()
+		.mockResolvedValueOnce({
+			ok: true,
+			json: async () => ({
+				profiles: [{ ...profile, status: "missing" }],
+				job: null,
+				refresh: true,
+			}),
+		})
+		.mockImplementation(() => inventory("installed"));
+	vi.stubGlobal("fetch", fetch);
+	render(<Models />);
+	await screen.findByRole("button", { name: "Remove Small" });
+	expect(fetch).toHaveBeenCalledTimes(2);
+});

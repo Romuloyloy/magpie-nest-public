@@ -3,6 +3,9 @@ import { api, type Profile } from "./api";
 
 type Inventory = {
 	profiles: Profile[];
+	refresh?: boolean;
+	queue: { id: string; operation: string }[];
+	outcomes: Record<string, { message: string }>;
 	job: {
 		active: boolean;
 		id: string;
@@ -20,6 +23,7 @@ export function Models() {
 	const [inventory, setInventory] = useState<Inventory>();
 	const [error, setError] = useState("");
 	const [pending, setPending] = useState(false);
+	const changing = useRef(false);
 	const dialog = useRef<HTMLDialogElement>(null);
 	const [chosen, choose] = useState<{ profile: Profile; operation?: string }>();
 	useEffect(() => {
@@ -35,12 +39,16 @@ export function Models() {
 		async function read() {
 			try {
 				const data = await api<Inventory>("/models");
-				if (stopped) return;
+				if (stopped || changing.current) return;
+				if (data.refresh) {
+					timer = window.setTimeout(read, 300);
+					return;
+				}
 				setInventory(data);
 				setPending(false);
 				if (data.job?.active) timer = window.setTimeout(read, 1200);
 			} catch {
-				if (!stopped) {
+				if (!stopped && !changing.current) {
 					if (document.activeElement?.closest(".model-list"))
 						heading.current?.focus();
 					setInventory(undefined);
@@ -58,13 +66,16 @@ export function Models() {
 		};
 	}, [version]);
 
-	async function change(p: Profile, stop?: string) {
+	async function change(p: Profile, stop?: string, waiting = false) {
+		if (changing.current) return;
+		changing.current = true;
+		document.getElementById("profile-" + p.id)?.focus();
 		const remove = p.status === "installed";
 		setPending(true);
 		setError("");
 		try {
 			await api(
-				"/models",
+				waiting ? "/models/queue" : "/models",
 				stop ? "DELETE" : "POST",
 				stop
 					? { operation: stop }
@@ -77,10 +88,12 @@ export function Models() {
 				e instanceof Error ? e.message : "Check the local runtime and refresh.",
 			);
 		} finally {
+			changing.current = false;
 			reload((v) => v + 1);
 		}
 	}
 
+	const queue = inventory?.queue ?? [];
 	const job = inventory?.job;
 	const progress = job?.active && job.action === "download" ? job : null;
 	const percent =
@@ -115,9 +128,10 @@ export function Models() {
 					your hardware.
 				</p>
 				<p>
-					One download, removal or benchmark at a time. Downloads continue if
-					you leave this page. After installation, select the model in{" "}
-					<a href="#workbench">Workbench</a>.
+					Downloads run in order, even if you close this tab. Restarting the app
+					service clears the queue. Failures and cancellations advance to the
+					next model. Wait for downloads to finish before removing models or
+					running benchmarks in <a href="#workbench">Workbench</a>.
 				</p>
 				{inventory?.profiles.some((p) => p.status === "fake") && (
 					<strong>
@@ -140,12 +154,33 @@ export function Models() {
 							? "Checking local inventory..."
 							: ""}
 				</div>
+				<div aria-live="polite" aria-atomic="true">
+					{queue.length > 0 && (
+						<div>
+							<strong>Download queue ({queue.length} waiting)</strong>
+							<ol>
+								{queue.map((entry) => (
+									<li key={entry.operation}>
+										{inventory?.profiles.find((p) => p.id === entry.id)?.label}
+									</li>
+								))}
+							</ol>
+						</div>
+					)}
+				</div>
 				{error && <p role="alert">{error}</p>}
 			</div>
 			<div className="model-list">
 				{inventory?.profiles.map((p) => {
 					const installed = p.status === "installed";
-					const action = installed ? "Remove" : "Download";
+					const position = queue.findIndex((entry) => entry.id === p.id);
+					const waiting = queue[position];
+					const result = inventory.outcomes?.[p.id];
+					const action = installed
+						? "Remove"
+						: progress
+							? "Queue download"
+							: "Download";
 					return (
 						<article key={p.id} className="panel stack">
 							<span className="eyebrow">
@@ -185,6 +220,25 @@ export function Models() {
 									)}
 								</div>
 							)}
+							{waiting ? (
+								<div className="transfer stack">
+									<strong>Queued #{position + 1}</strong>
+									<button
+										type="button"
+										className="secondary"
+										aria-label={"Remove from queue: " + p.label}
+										disabled={pending}
+										onClick={() => void change(p, waiting.operation, true)}
+									>
+										Remove from queue
+									</button>
+								</div>
+							) : (
+								result &&
+								!(job?.active && job.id === p.id) && (
+									<p>Last result: {result.message}</p>
+								)
+							)}
 							<code>{p.tag}</code>
 							<strong>
 								~{p.download} / {p.quantization}
@@ -197,13 +251,16 @@ export function Models() {
 									{p.license} / Ollama registry
 								</a>
 							</details>
-							{progress?.id !== p.id &&
+							{!waiting &&
+								progress?.id !== p.id &&
 								(installed || p.status === "missing") && (
 									<button
 										type="button"
 										className={installed ? "secondary" : "primary"}
 										aria-label={action + " " + p.label}
-										disabled={pending || job?.active}
+										disabled={
+											pending || (job?.active && (installed || !progress))
+										}
 										onClick={() => {
 											if (installed) {
 												choose({ profile: p });
@@ -252,7 +309,7 @@ export function Models() {
 									"This transfer can no longer be canceled. Check its latest status in Models."
 								)
 							) : stopping ? (
-								"This stops the transfer. Ollama may keep partial files and reuse them when you retry. Abandoned downloads can take up disk space."
+								"This stops the transfer. Any waiting downloads will continue. Ollama may keep partial files and reuse them when you retry. Abandoned downloads can take up disk space."
 							) : (
 								<>
 									This removes {chosen.profile.tag} for everyone using this
@@ -275,9 +332,7 @@ export function Models() {
 								className="primary"
 								onClick={() => {
 									dialog.current?.close();
-									document
-										.getElementById("profile-" + chosen.profile.id)
-										?.focus();
+
 									void change(chosen.profile, chosen.operation);
 								}}
 							>
