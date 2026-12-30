@@ -1,0 +1,93 @@
+{
+  "base": "3607cdb1d91405b78166d2095814838ec599957c",
+  "os": "Windows",
+  "python": "3.11.9",
+  "git": "git version 2.52.0.windows.1",
+  "checks": "Both reject missing file; parser rejects truncated blob",
+  "order": "One warmup pair, then alternating pairs starting individual first",
+  "control": {
+    "files_sha256": {
+      "AGENTS.md": "b17872a1e30f8f86b6d414fa0c929edc230f6e39b949e9e46b6ad40b7c5defce"
+    },
+    "payload_bytes": 1819,
+    "git_invocations_per_sample": {
+      "individual": 1,
+      "batch": 1
+    },
+    "wall_ms": {
+      "individual": [
+        32.2033,
+        29.0986,
+        33.0192,
+        29.1502,
+        28.6567,
+        30.5836,
+        29.598,
+        40.9928,
+        44.4103,
+        29.8739
+      ],
+      "batch": [
+        31.619,
+        29.325,
+        31.5306,
+        28.8551,
+        33.5183,
+        30.2594,
+        39.0773,
+        41.6042,
+        29.4426,
+        29.4788
+      ]
+    },
+    "median_ms": {
+      "individual": 30.228749999999998,
+      "batch": 30.895
+    }
+  },
+  "bundle": {
+    "files_sha256": {
+      "AGENTS.md": "b17872a1e30f8f86b6d414fa0c929edc230f6e39b949e9e46b6ad40b7c5defce",
+      "docs/WORKFLOW.md": "6ec465ffb2596afdd3fc3fc61eb12ac68b7b00e75d711ac694eaf468ad07b4ad",
+      "scripts/check_project.py": "74916e21e3729db736c0080eeb342e15f89c5148edb6849951bc6b23149971bc",
+      "scripts/verify.py": "4ed79b3281eea6d03de70868a0788c8f42fc8b59f851b3e51b72445300737137",
+      "scripts/test_verify.py": "12ee0fb26b35e86608aea512463ef6e5f202c1494fcbb2ba67cb681278bd7083",
+      ".github/workflows/ci.yml": "947bf280509f4322fad13d2ec88081beec2f85139857c66ed4c59409a4b3426a"
+    },
+    "payload_bytes": 20325,
+    "git_invocations_per_sample": {
+      "individual": 6,
+      "batch": 1
+    },
+    "wall_ms": {
+      "individual": [
+        225.1975,
+        244.1242,
+        180.9828,
+        292.0076,
+        266.6364,
+        217.8407,
+        183.7888,
+        187.5917,
+        181.1823,
+        196.4992
+      ],
+      "batch": [
+        41.4371,
+        38.7,
+        31.2847,
+        49.0862,
+        48.936,
+        43.4836,
+        34.1623,
+        34.9578,
+        29.7796,
+        32.9629
+      ]
+    },
+    "median_ms": {
+      "individual": 207.16995,
+      "batch": 36.828900000000004
+    }
+  }
+}
