@@ -1,7 +1,13 @@
 import { type Ref, useEffect, useState } from "react";
 import { Play, Shuffle } from "lucide-react";
 import { api, type Catalog, type Incident } from "./api";
-import { armLabel, usable, type Preview, type Setup } from "./experiment";
+import {
+	armLabel,
+	clearMissing,
+	usable,
+	type Preview,
+	type Setup,
+} from "./experiment";
 import { services } from "./Guide";
 import { CustomCase, customError, customPreview } from "./CustomCase";
 
@@ -135,6 +141,7 @@ export function Configure({
 	const size =
 		cases.length * (legacy?.length ?? models.length * retrieval.length);
 	const over = size > catalog.max_trials;
+	const visible = catalog.models.filter(usable);
 	const unavailable = models.filter(
 		(id) => !usable(catalog.models.find((p) => p.id === id)),
 	);
@@ -462,21 +469,27 @@ export function Configure({
 				)}
 				<fieldset>
 					<legend>Local models</legend>
-					{!catalog.models.some(usable) && (
-						<p role="status">
-							No verified local models. Check Ollama or download a model to
-							start.
-						</p>
+					{!visible.length && (
+						<div className="empty-models">
+							<div aria-hidden="true">
+								<img src="/magpie.svg" width="65" height="60" alt="" />
+								<strong>?</strong>
+							</div>
+							<strong>
+								{catalog.models.some((p) => p.status === "unknown")
+									? "No models could be verified. Check Ollama."
+									: "You have no downloaded models yet."}
+							</strong>
+							<a href="#models">Go to Models to get started</a>
+						</div>
 					)}
-					<a href="#models">Manage models</a>
-					{catalog.models.map((p) => (
+					{visible.map((p) => (
 						<label key={p.id}>
 							<input
 								type="checkbox"
 								aria-label={p.label}
 								aria-describedby={`status-${p.id}`}
 								checked={models.includes(p.id)}
-								disabled={!usable(p) && !models.includes(p.id)}
 								onChange={() =>
 									set({
 										...setup,
@@ -501,32 +514,41 @@ export function Configure({
 							</span>
 						</label>
 					))}
+					{visible.length > 0 && visible[0].status !== "fake" && (
+						<a href="#models">
+							{visible.length < catalog.models.length
+								? "Download more models"
+								: "Manage models"}
+						</a>
+					)}
 				</fieldset>
-				<details>
-					<summary>Model details and licenses</summary>
-					<p>
-						Starting a run never downloads weights. Installed means the tag is
-						present. Only a matching digest can show a reference test. Reasoning
-						tokens count against the same output cap.
-					</p>
-					{catalog.models.map((p) => (
-						<div key={p.id}>
-							<strong>{p.label}</strong>
-							<p>
-								{p.tag} / {p.size} / {p.quantization}
-							</p>
-							<p>
-								{p.status === "fake"
-									? "Local inventory unchecked in simulation."
-									: p.runtime}
-							</p>
-							<small>
-								{p.license} / {p.source}
-							</small>
-							{p.digest && <small>Installed digest: {p.digest}</small>}
-						</div>
-					))}
-				</details>
+				{visible.length > 0 && (
+					<details>
+						<summary>Model details and licenses</summary>
+						<p>
+							Starting a run never downloads weights. Installed means the tag is
+							present. Only a matching digest can show a reference test.
+							Reasoning tokens count against the same output cap.
+						</p>
+						{visible.map((p) => (
+							<div key={p.id}>
+								<strong>{p.label}</strong>
+								<p>
+									{p.tag} / {p.size} / {p.quantization}
+								</p>
+								<p>
+									{p.status === "fake"
+										? "Local inventory unchecked in simulation."
+										: p.runtime}
+								</p>
+								<small>
+									{p.license} / {p.source}
+								</small>
+								{p.digest && <small>Installed digest: {p.digest}</small>}
+							</div>
+						))}
+					</details>
+				)}
 				{!direct && (
 					<>
 						<fieldset>
@@ -572,10 +594,21 @@ export function Configure({
 					</>
 				)}
 				{unavailable.length > 0 && (
-					<p role="alert">
-						Unavailable: {unavailable.join(", ")}. Deselect or refresh after
-						installation.
-					</p>
+					<div role="alert">
+						Missing selection:{" "}
+						{unavailable
+							.map((id) => catalog.models.find((p) => p.id === id)?.label ?? id)
+							.join(", ")}
+						. Install it in <a href="#models">Models</a> or explicitly clear
+						missing choices.
+						<button
+							className="secondary"
+							type="button"
+							onClick={() => set(clearMissing(setup, unavailable))}
+						>
+							Clear unavailable selections
+						</button>
+					</div>
 				)}
 				<div role="status">
 					<strong>

@@ -1,3 +1,4 @@
+import { clearMissing, type Setup } from "../src/experiment";
 import {
 	cleanup,
 	fireEvent,
@@ -355,7 +356,7 @@ it("posts both modes or observations alone, with no control model", async () => 
 		await screen.findByText("Sale starts");
 		await screen.findByText("No active run");
 		for (const name of ["Local absent", "Local offline"])
-			expect(screen.getByLabelText<HTMLInputElement>(name).disabled).toBe(true);
+			expect(screen.queryByLabelText(name)).toBeNull();
 		fireEvent.click(screen.getByLabelText("Local candidate"));
 		fireEvent.click(screen.getByLabelText("Without runbooks"));
 		if (!both) fireEvent.click(screen.getByLabelText("With runbooks"));
@@ -572,4 +573,17 @@ it("validates titles and returns focus to history after deleting a run", async (
 		screen.getByRole("region", { name: "Run history" }),
 	);
 	expect(screen.getByText(/Deleted checkout/)).toBeTruthy();
+});
+
+it("clears a missing legacy model without expanding the remaining comparison", () => {
+	const setup = {
+		models: ["4b", "8b"],
+		retrieval: [false, true],
+		legacy: ["control", "8b"],
+	} as Setup;
+	expect(clearMissing(setup, ["4b"])).toMatchObject({
+		legacy: ["8b"],
+		models: ["8b"],
+		retrieval: [true],
+	});
 });

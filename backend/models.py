@@ -2,7 +2,9 @@
 
 import json
 import os
-from threading import Thread
+from socket import SHUT_RDWR
+from threading import Lock, Thread
+from uuid import uuid4
 from time import monotonic
 from typing import Literal
 
@@ -16,6 +18,48 @@ router = APIRouter()
 # Immutable snapshots, replaced atomically by the sole writer. Inventory is
 # authoritative after restart, never replay a download or removal automatically.
 job = None
+control = Lock()
+transport = None
+
+
+class Cancel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    operation: str
+
+
+@router.delete("/models", status_code=202)
+def cancel(request: Cancel):
+    global job
+    with control:
+        if (
+            not job
+            or request.operation != job["operation"]
+            or not job["active"]
+            or job["action"] != "download"
+        ):
+            raise HTTPException(
+                409, "That download is no longer active. Refresh to check installation."
+            )
+        if job["canceling"]:
+            return job
+        if job["finalizing"]:
+            raise HTTPException(
+                409, "Already finishing. Refresh to check installation."
+            )
+        job = {
+            **job,
+            "canceling": True,
+            "total": None,
+            "completed": None,
+            "message": "Stopping download",
+        }
+        # HTTPResponse can own a buffered reader, so close alone may not interrupt it.
+        if transport is not None:
+            try:
+                transport.shutdown(SHUT_RDWR)
+            except OSError:
+                pass
+        return job
 
 
 class Change(BaseModel):
@@ -59,17 +103,34 @@ def stream(response):
             and total
         ):
             message = f"Current layer: {done / 1e6:.1f} / {total / 1e6:.1f} MB"
-        job = {**job, "message": message}
+        else:
+            total = done = None
+        with control:
+            if job["canceling"]:
+                raise InterruptedError
+            job = {
+                **job,
+                "message": message,
+                "completed": done,
+                "total": total,
+                "finalizing": job["finalizing"] or stage == "writing manifest",
+            }
     raise ValueError("Incomplete download")
 
 
 def perform(change):
-    global job
+    global job, transport
     pull = change.action == "download"
     tag = registry.MODELS[change.id]["tag"]
     message = "Change unverified. Check Ollama, disk space and network, then refresh before retrying."
     try:
         with registry.connection(120) as conn:
+            if pull:
+                conn.connect()
+                with control:
+                    if job["canceling"]:
+                        raise InterruptedError
+                    transport = conn.sock
             conn.request(
                 "POST" if pull else "DELETE",
                 "/api/pull" if pull else "/api/delete",
@@ -81,17 +142,39 @@ def perform(change):
                 return
             if pull:
                 stream(response)
-        actual = registry._inventory()
-        if actual is not None and (
-            bool(actual.get(tag)) if pull else tag not in actual
-        ):
-            message = "Installed" if pull else "Removed"
     except Exception:
         # Never forward runtime errors containing paths or registry details.
         pass
     finally:
-        job = {**job, "active": False, "message": message}
-        gate.release()
+        with control:
+            transport = None
+            job = {
+                **job,
+                "finalizing": True,
+                "total": None,
+                "completed": None,
+                "message": "Checking installation",
+            }
+        try:
+            actual = registry._inventory()
+            if actual is not None:
+                if pull and actual.get(tag):
+                    message = (
+                        "Installed before cancellation"
+                        if job["canceling"]
+                        else "Installed"
+                    )
+                elif tag not in actual:
+                    if not pull:
+                        message = "Removed"
+                    elif job["canceling"]:
+                        message = (
+                            "Download canceled. Ollama may keep partial data for retry."
+                        )
+        finally:
+            with control:
+                job = {**job, "active": False, "message": message}
+            gate.release()
 
 
 @router.post("/models", status_code=202)
@@ -123,6 +206,12 @@ def change_model(change: Change):
                 409, "Model state changed or unverified. Refresh before trying again."
             )
         job = {
+            "operation": uuid4().hex,
+            "action": change.action,
+            "canceling": False,
+            "finalizing": False,
+            "total": None,
+            "completed": None,
             "active": True,
             "id": change.id,
             "message": "Connecting to Ollama"

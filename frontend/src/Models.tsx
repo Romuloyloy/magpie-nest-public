@@ -1,15 +1,30 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { api, type Profile } from "./api";
 
 type Inventory = {
 	profiles: Profile[];
-	job: { active: boolean; id: string; message: string } | null;
+	job: {
+		active: boolean;
+		id: string;
+		message: string;
+		operation: string;
+		action: "download" | "remove";
+		total: number | null;
+		completed: number | null;
+		canceling: boolean;
+		finalizing: boolean;
+	} | null;
 };
 
 export function Models() {
 	const [inventory, setInventory] = useState<Inventory>();
 	const [error, setError] = useState("");
 	const [pending, setPending] = useState(false);
+	const dialog = useRef<HTMLDialogElement>(null);
+	const [chosen, choose] = useState<Profile>();
+	useEffect(() => {
+		if (chosen) dialog.current?.showModal();
+	}, [chosen]);
 	const [version, reload] = useState(0);
 
 	// Only poll while active. Each refresh invalidates earlier responses.
@@ -41,26 +56,19 @@ export function Models() {
 		};
 	}, [version]);
 
-	async function change(p: Profile) {
+	async function change(p: Profile, stop?: string) {
 		const remove = p.status === "installed";
-		if (
-			remove &&
-			!window.confirm(
-				"Remove " +
-					p.tag +
-					" from the local Ollama volume? This affects every user of this volume. Saved results will remain.",
-			)
-		)
-			return;
 		setPending(true);
 		setError("");
 		try {
 			await api(
 				"/models",
-				"POST",
-				remove
-					? { id: p.id, action: "remove", confirm_digest: p.digest }
-					: { id: p.id, action: "download" },
+				stop ? "DELETE" : "POST",
+				stop
+					? { operation: stop }
+					: remove
+						? { id: p.id, action: "remove", confirm_digest: p.digest }
+						: { id: p.id, action: "download" },
 			);
 		} catch (e) {
 			setError(
@@ -72,6 +80,11 @@ export function Models() {
 	}
 
 	const job = inventory?.job;
+	const progress = job?.active && job.action === "download" ? job : null;
+	const percent =
+		progress?.total && progress.completed !== null
+			? Math.floor((1000 * progress.completed) / progress.total) / 10
+			: undefined;
 	const active = inventory?.profiles.find((p) => p.id === job?.id);
 	return (
 		<section className="stack model-manager">
@@ -104,7 +117,7 @@ export function Models() {
 						? (job.active ? "" : "Last operation: ") +
 							active.label +
 							" / " +
-							job.message
+							(progress?.total ? "Downloading layers" : job.message)
 						: !inventory && !error
 							? "Checking local inventory..."
 							: ""}
@@ -122,7 +135,35 @@ export function Models() {
 								{p.experimental ? " / experimental" : ""}
 							</span>
 							<h3>{p.label}</h3>
-							{job?.active && job.id === p.id && <strong>{job.message}</strong>}
+							{progress?.id === p.id && (
+								<div className="transfer stack">
+									<strong>
+										{progress.message}
+										{percent !== undefined && " (" + percent + "%)"}
+									</strong>
+									<progress
+										aria-label={"Current layer for " + p.label}
+										max={100}
+										value={percent}
+									/>
+									{!progress.finalizing && (
+										<>
+											<small>
+												Ollama may keep partial files for retry after
+												cancellation.
+											</small>
+											<button
+												className="secondary"
+												type="button"
+												disabled={pending || progress.canceling}
+												onClick={() => change(p, progress.operation)}
+											>
+												Cancel download
+											</button>
+										</>
+									)}
+								</div>
+							)}
 							<code>{p.tag}</code>
 							<strong>
 								~{p.download} / {p.quantization}
@@ -135,21 +176,61 @@ export function Models() {
 									{p.license} / Ollama registry
 								</a>
 							</details>
-							{(installed || p.status === "missing") && (
-								<button
-									type="button"
-									className={installed ? "secondary" : "primary"}
-									aria-label={action + " " + p.label}
-									disabled={pending || job?.active}
-									onClick={() => change(p)}
-								>
-									{action}
-								</button>
-							)}
+							{progress?.id !== p.id &&
+								(installed || p.status === "missing") && (
+									<button
+										type="button"
+										className={installed ? "secondary" : "primary"}
+										aria-label={action + " " + p.label}
+										disabled={pending || job?.active}
+										onClick={() => {
+											if (installed) {
+												choose(p);
+											} else void change(p);
+										}}
+									>
+										{action}
+									</button>
+								)}
 						</article>
 					);
 				})}
 			</div>
+			<dialog
+				onClose={() => choose(undefined)}
+				ref={dialog}
+				aria-labelledby="remove-heading"
+				aria-describedby="remove-copy"
+				className="remove-model"
+			>
+				{chosen && (
+					<div className="stack">
+						<h2 id="remove-heading">Remove {chosen.label}?</h2>
+						<p id="remove-copy">
+							This removes {chosen.tag} for everyone using this local Ollama
+							volume. Saved results stay available. To run it again you will
+							need to download it.
+						</p>
+						<button
+							type="button"
+							className="secondary"
+							onClick={() => dialog.current?.close()}
+						>
+							Keep model
+						</button>
+						<button
+							type="button"
+							className="primary"
+							onClick={() => {
+								dialog.current?.close();
+								void change(chosen);
+							}}
+						>
+							Confirm removal
+						</button>
+					</div>
+				)}
+			</dialog>
 		</section>
 	);
 }

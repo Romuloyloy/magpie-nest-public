@@ -205,3 +205,16 @@ export type Preview = {
 export const active = (row: Entry) =>
 	row.status === "running" || row.status === "stopping";
 export const runPath = (id: string) => `/runs/${encodeURIComponent(id)}`;
+
+export function clearMissing(setup: Setup, unavailable: string[]): Setup {
+	const keep = (id: string) => !unavailable.includes(id);
+	const arms = setup.legacy?.filter((a) => keep(modelId(a)));
+	return {
+		...setup,
+		models: setup.models.filter(keep),
+		legacy: arms?.length ? arms : undefined,
+		retrieval: arms?.length
+			? [...new Set(arms.map((a) => !diagnostic(a)))]
+			: setup.retrieval,
+	};
+}

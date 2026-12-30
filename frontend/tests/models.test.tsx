@@ -36,10 +36,19 @@ it("only downloads on request and confirms the exact installation before removal
 		id: "4b",
 		action: "download",
 	});
-	vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
+	const dialog = document.querySelector("dialog") as HTMLDialogElement;
+	dialog.showModal = () => {
+		dialog.open = true;
+	};
+	dialog.close = () => {
+		dialog.open = false;
+		dialog.dispatchEvent(new Event("close"));
+	};
 	fireEvent.click(remove);
+	fireEvent.click(screen.getByText("Keep model"));
 	expect(fetch).toHaveBeenCalledTimes(3);
 	fireEvent.click(remove);
+	fireEvent.click(screen.getByText("Confirm removal"));
 	await waitFor(() => expect(fetch).toHaveBeenCalledTimes(5));
 	expect(JSON.parse(fetch.mock.calls[3][1].body)).toEqual({
 		id: "4b",
@@ -52,4 +61,36 @@ it.each(["unknown", "fake"])("disables mutations for %s", async (status) => {
 	render(<Models />);
 	await screen.findByText("Small");
 	expect(screen.queryByRole("button")).toBeNull();
+});
+
+it("rejoins a transfer and cancels only its operation", async () => {
+	const job = {
+		id: "4b",
+		action: "download",
+		active: true,
+		message: "Current layer",
+		operation: "one",
+		completed: 500,
+		total: 2000,
+	};
+	const fetch = vi
+		.fn()
+		.mockResolvedValueOnce({
+			ok: true,
+			json: async () => ({
+				profiles: [{ ...profile, status: "missing" }],
+				job,
+			}),
+		})
+		.mockImplementation(() => inventory("missing"));
+	vi.stubGlobal("fetch", fetch);
+	render(<Models />);
+	const bar = await screen.findByRole("progressbar");
+	expect(bar.getAttribute("value")).toBe("25");
+	fireEvent.click(screen.getByText("Cancel download"));
+	await screen.findByRole("button", { name: "Download Small" });
+	expect(fetch.mock.calls[1][1]).toMatchObject({
+		method: "DELETE",
+		body: JSON.stringify({ operation: "one" }),
+	});
 });

@@ -132,3 +132,41 @@ def test_progress_and_exclusion(runtime, monkeypatch):
     conn.getresponse.return_value.readline.side_effect = events()
     client.post("models", json=pull)
     assert models.job["message"] == "Installed"
+
+
+@pytest.mark.parametrize("installed", [True, False])
+def test_cancel_transfer(runtime, installed):
+    inventory, conn = runtime
+    inventory.side_effect = [{}, {tag: digest} if installed else {}]
+
+    def events():
+        yield b'{"completed":1,"total":4}'
+        op = models.job["operation"]
+        assert models.job["completed"] == 1
+        assert (
+            client.request("DELETE", "models", json={"operation": "stale"}).status_code
+            == 409
+        )
+        for _ in range(2):
+            assert (
+                client.request("DELETE", "models", json={"operation": op}).status_code
+                == 202
+            )
+        assert models.gate.locked()
+        assert models.job["total"] is None
+        yield b""
+
+    conn.getresponse.return_value.readline.side_effect = events()
+    client.post("models", json=pull)
+    conn.sock.shutdown.assert_called_once()
+    conn.request.assert_called_once()
+    assert not models.gate.locked()
+    assert models.job["message"].startswith(
+        "Installed before" if installed else "Download canceled"
+    )
+    assert (
+        client.request(
+            "DELETE", "models", json={"operation": models.job["operation"]}
+        ).status_code
+        == 409
+    )
