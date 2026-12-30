@@ -533,6 +533,7 @@ function Comparison({ run, catalog }: { run: Run; catalog: Catalog }) {
 					{"input" in incident ? (
 						<>
 							<h2>{incident.title}</h2>
+							{run.imported_category && <small>{incident.id}</small>}
 							<h4>Shared input</h4>
 							<pre>{incident.input}</pre>
 							<h4>Expected output</h4>
@@ -592,6 +593,7 @@ function Comparison({ run, catalog }: { run: Run; catalog: Catalog }) {
 
 const label = (row: Entry) =>
 	row.title ||
+	row.imported_category?.name ||
 	(row.cases?.[0]?.id === "custom"
 		? "Custom case / " + row.suite_id
 		: row.suite === "single"
@@ -628,6 +630,8 @@ export function Workbench({
 	const currentVersion = catalog.case_suites.find(
 		(s) => s.id === run?.suite_id,
 	)?.version;
+	const missingCategory =
+		run?.suite_id?.startsWith("import-") && !currentVersion;
 	const [selected, select] = useState("");
 	const [busy, wait] = useState(true);
 	const [error, warn] = useState("");
@@ -805,6 +809,7 @@ export function Workbench({
 							<button
 								type="button"
 								className="secondary"
+								disabled={!!missingCategory}
 								onClick={() => {
 									set(copySetup(run, currentVersion));
 									setupHeading.current?.focus({ preventScroll: true });
@@ -819,11 +824,32 @@ export function Workbench({
 						</div>
 						<small>
 							{run.id} · {run.created_at} ·{" "}
-							{catalog.case_suites.find((s) => s.id === run.suite_id)?.label ??
+							{run.imported_category?.name ??
+								catalog.case_suites.find((s) => s.id === run.suite_id)?.label ??
 								suites[run.suite]}{" "}
 							· {run.done}/{run.total} finished / Prompt setting{" "}
 							{run.prompt_version ?? "unknown"}
 						</small>
+						{missingCategory && (
+							<p role="status">
+								This imported category is unavailable. Saved results remain
+								readable, but this setup cannot be copied.
+							</p>
+						)}
+						{run.imported_category && (
+							<details>
+								<summary>Saved category and instruction</summary>
+								<p>
+									{run.imported_category.name} / {run.imported_category.version}{" "}
+									/ {run.scorer_version}
+								</p>
+								<small>
+									{run.imported_category.id} / Digest{" "}
+									{run.imported_category.digest}
+								</small>
+								<pre>{run.imported_category.instruction}</pre>
+							</details>
+						)}
 						{!active(run) && (
 							<Manage
 								kind="runs"

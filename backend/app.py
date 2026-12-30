@@ -1,7 +1,7 @@
 """Local-only HTTP workflow. Local records and curated model management."""
 
 import os
-from . import tasks, models
+from . import tasks, models, categories
 from .workbench import gate, router, recover, MAX_TRIALS, DEFAULT_MODEL
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -41,6 +41,7 @@ app = FastAPI(
 )
 app.include_router(router, prefix=API)
 app.include_router(models.router, prefix=API)
+app.include_router(categories.router, prefix=API)
 app.add_middleware(
     TrustedHostMiddleware,
     allowed_hosts=["localhost", str(IPv4Address(127 << 24 | 1))],
@@ -76,6 +77,16 @@ async def unavailable(request, exc):
 async def local_only(request, call_next):
     if request.method in {"POST", "PATCH", "DELETE"}:
         if (
+            request.url.path in (API + "/categories", API + "/categories/validate")
+            and int(request.headers.get("content-length", "0")) > categories.MAX_BYTES
+        ):
+            return JSONResponse(
+                {
+                    "detail": f"Category files must be at most {categories.MAX_BYTES} bytes."
+                },
+                status_code=413,
+            )
+        if (
             request.headers.get("sec-fetch-site", "same-origin")
             not in ("same-origin", "none")
             or "transfer-encoding" in request.headers
@@ -90,7 +101,9 @@ async def local_only(request, call_next):
         ] != "application/json":
             return error(422, "invalid_input")
     response = await call_next(request)
-    if request.url.path.startswith((API + "/runs", API + "/models", API + "/catalog")):
+    if request.url.path.startswith(
+        (API + "/runs", API + "/models", API + "/catalog", API + "/categories")
+    ):
         response.headers["Cache-Control"] = "no-store"
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
@@ -107,7 +120,7 @@ def catalog():
         "default_model": DEFAULT_MODEL,
         "max_trials": MAX_TRIALS,
         "templates": data.templates(),
-        "case_suites": data.case_suites() + tasks.catalog(),
+        "case_suites": data.case_suites() + tasks.catalog() + categories.catalog(),
         "suites": {
             split: [
                 dict(scenario=c["scenario"], seed=c["seed"])

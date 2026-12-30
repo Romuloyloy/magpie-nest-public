@@ -84,6 +84,8 @@ export type Catalog = {
 	case_suites: {
 		id: string;
 		label: string;
+		imported?: boolean;
+		instruction?: string;
 		version?: string;
 		cases: {
 			id: string;
@@ -125,7 +127,8 @@ export async function api<T>(
 	const response = await fetch(`/api/v1${path}`, {
 		method,
 		headers: body === undefined ? {} : { "Content-Type": "application/json" },
-		body: JSON.stringify(body),
+		// Preserve uploaded bytes for strict UTF-8 and duplicate-key validation.
+		body: body instanceof File ? body : JSON.stringify(body),
 	});
 	if (!response.ok) {
 		const fault = await response.json().catch(() => null);

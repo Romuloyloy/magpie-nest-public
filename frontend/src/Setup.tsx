@@ -50,15 +50,27 @@ export function Configure({
 }) {
 	const { scenario, suite, seed, models, retrieval, legacy } = setup;
 	const [filter, search] = useState("");
-	const category =
-		catalog.case_suites.find((s) => s.id === setup.suite_id) ??
-		catalog.case_suites[0];
+	const category = setup.suite_id
+		? (catalog.case_suites.find((s) => s.id === setup.suite_id) ?? {
+				id: setup.suite_id,
+				version: setup.prompt_version,
+				imported: true,
+				instruction: "",
+				cases: [],
+			})
+		: catalog.case_suites[0];
+	const missing = !category.cases.length;
 	const direct = !!category.version;
 	const options = category.cases.map((c) => {
 		const story = catalog.templates?.find(
 			(t) => t.scenario === c.scenario && t.variant === c.seed % 5,
 		);
-		return { ...c, label: c.title ?? c.id + " / " + story?.ticket };
+		return {
+			...c,
+			label: category.imported
+				? c.title + " / " + c.id
+				: (c.title ?? c.id + " / " + story?.ticket),
+		};
 	});
 	const matches = options.filter((o) =>
 		o.label.toLowerCase().includes(filter.toLowerCase().trim()),
@@ -179,19 +191,33 @@ export function Configure({
 							});
 						}}
 					>
+						{missing && (
+							<option value={category.id} disabled>
+								Unavailable category
+							</option>
+						)}
 						{catalog.case_suites.map((s) => (
 							<option key={s.id} value={s.id}>
 								{s.label}
+								{s.imported && " (imported)"}
 							</option>
 						))}
 					</select>
 				</label>
-				{category.id !== "grounded" && category.id !== "extraction" && (
-					<small>
-						For a custom case, choose Structured data extraction or Grounded
-						document Q&amp;A.
-					</small>
+				{missing && (
+					<p role="alert">
+						This category is no longer available. Choose another category to
+						start a run.
+					</p>
 				)}
+				{!category.imported &&
+					category.id !== "grounded" &&
+					category.id !== "extraction" && (
+						<small>
+							For a custom case, choose Structured data extraction or Grounded
+							document Q&amp;A.
+						</small>
+					)}
 				{(category.id === "grounded" || category.id === "extraction") && (
 					<label>
 						<input
@@ -217,7 +243,7 @@ export function Configure({
 						Custom case
 					</label>
 				)}
-				{input ? (
+				{missing ? null : input ? (
 					<CustomCase
 						input={input}
 						change={(custom_input) => set({ ...setup, custom_input })}
@@ -230,9 +256,11 @@ export function Configure({
 								value={cases.length}
 								onChange={(e) => resize(Number(e.target.value))}
 							>
-								{[1, 3, 5].map((n) => (
-									<option key={n}>{n}</option>
-								))}
+								{[1, 3, 5]
+									.filter((n) => !category.imported || n <= options.length)
+									.map((n) => (
+										<option key={n}>{n}</option>
+									))}
 							</select>
 						</label>
 						<label>
@@ -341,7 +369,13 @@ export function Configure({
 				<h2>
 					<span className="step-index">02</span> Inspect the input
 				</h2>
-				{input ? (
+				{category.instruction && (
+					<div>
+						<strong>Shared instruction</strong>
+						<pre>{category.instruction}</pre>
+					</div>
+				)}
+				{missing ? null : input ? (
 					<>
 						<strong>Custom case · one shared input</strong>
 						<pre>
@@ -409,14 +443,16 @@ export function Configure({
 				<h2>
 					<span className="step-index">03</span> Choose trials
 				</h2>
-				{direct ? (
+				{missing ? null : direct ? (
 					<p>
 						{category.version} ·{" "}
-						{category.id === "grounded"
-							? "Copy whole words including units, counted nouns and essential modifiers. Cite A or B. If neither document answers the question, both fields must be null."
-							: category.id !== "extraction"
-								? "Return one JSON field named answer. Its string must match exactly, including case and punctuation."
-								: "Extract item, current quantity and urgency. Missing values must be null. All three fields must match."}{" "}
+						{category.imported
+							? "Only the instruction and case input are shared as benchmark content. The answer string must match exactly, including whitespace. Expected answers stay out of the prompt."
+							: category.id === "grounded"
+								? "Copy whole words including units, counted nouns and essential modifiers. Cite A or B. If neither document answers the question, both fields must be null."
+								: category.id !== "extraction"
+									? "Return one JSON field named answer. Its string must match exactly, including case and punctuation."
+									: "Extract item, current quantity and urgency. Missing values must be null. All three fields must match."}{" "}
 						Each model receives the same input.
 					</p>
 				) : (
@@ -631,6 +667,7 @@ export function Configure({
 					type="button"
 					className="primary"
 					disabled={
+						missing ||
 						invalid ||
 						blocked ||
 						over ||

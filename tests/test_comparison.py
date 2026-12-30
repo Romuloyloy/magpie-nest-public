@@ -210,3 +210,43 @@ def test_masked_tickets_and_guards(monkeypatch, guided):
         schema = request.payload()["format"]["properties"]["classification_sources"]
         assert schema["items"]["enum"] == [ticket["id"]]
     assert len(seen) == (33 if guided else 36)
+
+
+def test_imported_wire(monkeypatch, run_matrix):
+    from backend import categories
+
+    key = "import-" + "1" * 32
+    case = dict(
+        id="hidden-id",
+        title="Hidden title",
+        input="visible text",
+        expected="gold-sentinel",
+    )
+    doc = dict(
+        id=key,
+        version=categories.VERSION,
+        name="Hidden category",
+        instruction="Visible instruction",
+        cases=[case],
+    )
+    monkeypatch.setattr(categories, "get", lambda id: doc)
+    setup = dict(
+        suite="custom",
+        scenario=key,
+        suite_id=key,
+        prompt_version=categories.VERSION,
+        cases=[dict(id=case["id"], seed=0)],
+    )
+    answer = dict(answer="gold-sentinel")
+    before = run_matrix(answer, "pass", **setup)
+    case["expected"] = "different"
+    assert run_matrix(answer, "fail", **setup) == before
+    for payload in before.values():
+        assert all(
+            text.encode() not in payload
+            for text in (key, doc["name"], case["title"], case["id"], answer["answer"])
+        )
+        assert all(
+            text in json.loads(payload)["prompt"]
+            for text in (doc["instruction"], case["input"])
+        )

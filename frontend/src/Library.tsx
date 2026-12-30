@@ -69,7 +69,7 @@ function Models({ models }: { models: Catalog["models"] }) {
 	);
 }
 
-function CaseDetail({ path, suite }: { path: string; suite: string }) {
+export function CaseDetail({ path, suite }: { path: string; suite: string }) {
 	const [data, setData] = useState<Reference | null>(null);
 	const [failed, setFailed] = useState(false);
 
@@ -191,7 +191,8 @@ export function Library({ catalog }: { catalog: Catalog }) {
 	const searchField = useRef<HTMLInputElement>(null);
 	const selectedButton = useRef<HTMLButtonElement>(null);
 	const detailHeading = useRef<HTMLHeadingElement>(null);
-	const entries = catalog.case_suites.flatMap((s) =>
+	const core = catalog.case_suites.filter((s) => !s.imported);
+	const entries = core.flatMap((s) =>
 		s.cases.map((c) => {
 			const t = catalog.templates?.find(
 				(t) => t.scenario === c.scenario && t.variant === c.seed % 5,
@@ -267,7 +268,7 @@ export function Library({ catalog }: { catalog: Catalog }) {
 								}}
 							>
 								<option value="">All categories</option>
-								{catalog.case_suites.map((s) => (
+								{core.map((s) => (
 									<option key={s.id} value={s.id}>
 										{s.label} ({s.cases.length})
 									</option>

@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Yellow Magpie Nest category v1",
+  "description": "UTF-8 JSON up to 49152 bytes. No duplicate keys, NUL or unpaired surrogates. Each string must contain a letter, number, punctuation mark or symbol. Avoid control or formatting characters in names. Names must be unique after Unicode normalization (NFKC), case folding and whitespace collapsing. The server checks these rules, unique case IDs and byte limits (instruction + each input <=2000, each expected <=120).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "name",
+    "instruction",
+    "cases"
+  ],
+  "properties": {
+    "version": {
+      "const": "magpie-cases-v1"
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^\\S(?:[\\s\\S]*\\S)?$",
+      "maxLength": 80
+    },
+    "instruction": {
+      "type": "string",
+      "pattern": "\\S",
+      "maxLength": 500
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "input",
+          "expected"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,39}$"
+          },
+          "title": {
+            "type": "string",
+            "pattern": "\\S",
+            "maxLength": 100
+          },
+          "input": {
+            "type": "string",
+            "pattern": "\\S",
+            "maxLength": 1500
+          },
+          "expected": {
+            "type": "string",
+            "pattern": "\\S",
+            "maxLength": 120
+          }
+        }
+      }
+    }
+  }
+}

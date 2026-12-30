@@ -157,6 +157,13 @@ export type Entry = Pick<
 	Setup,
 	"scenario" | "seed" | "suite" | "cases" | "suite_id" | "custom_input"
 > & {
+	imported_category?: {
+		id: string;
+		name: string;
+		instruction: string;
+		version: string;
+		digest: string;
+	};
 	arms: Arm[];
 	profiles?: Profile[];
 	snapshot_version?: number;

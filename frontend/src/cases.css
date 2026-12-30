@@ -1,0 +1,14 @@
+.case-manager .panel {padding:clamp(14px, 2vw, 24px);}
+.case-manager .stack {min-width:0; grid-template-columns:minmax(0, 1fr);}
+.case-manager .between {flex-wrap:wrap; gap:12px;}
+.case-manager :is(button, input) {min-width:0; max-width:100%; white-space:normal; overflow-wrap:anywhere;}
+.case-manager bdi {overflow-wrap:anywhere;}
+.case-manager textarea {resize:vertical; width:100%; background:var(--inset); color:var(--ink); border:1px solid var(--line); border-radius:10px; padding:14px; font:inherit;}
+.case-manager pre {white-space:pre-wrap; overflow-wrap:anywhere; background:var(--inset); padding:12px; border-radius:10px;}
+.case-manager summary {padding-block:10px; cursor:pointer; font-weight:600;}
+.case-manager details[open] > summary {color:var(--ink);}
+.case-manager details {border-top:1px solid var(--line);}
+.case-manager details details {margin-left:12px;}
+.case-manager dl {line-height:1.6;}
+.case-manager dd {margin-left:14px;}
+.case-manager .lib-reference {padding:16px;}

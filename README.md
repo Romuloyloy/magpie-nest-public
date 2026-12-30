@@ -5,10 +5,21 @@ Compare local models on [ten synthetic benchmarks](docs/V3.2.md). In the IT work
 ## Explore the workspace
 
 - **Workbench** starts comparisons and holds locally saved runs. Switching pages keeps your current setup until you reload.
+- **Cases** lists the read-only Core Set and lets you [import your own category](#import-a-category).
 - **Library** lets you filter 94 built-in examples and inspect inputs, answer keys and available IT guides. Switch to **Models** to check installed tags, quantization, sources and licenses. Browsing never starts inference.
 - **Pipeline & Project** explains retrieval, prompts, validation and grading. Expand the setup and development notes for deployment and testing details.
 
 The original IT screens remain under the footer links [Saved incidents](http://localhost:8040/#incidents) and [Frozen evaluation](http://localhost:8040/#evaluation). The archive is separate from Workbench history.
+
+## Import a category
+
+1. Open **Cases → Import category**. Copy the instructions into your preferred LLM and add a synthetic topic, or edit the [example JSON](frontend/public/category-example.json). The app never contacts a generator. Use only original, nonpersonal examples.
+2. Save plain UTF-8 JSON as a `.json` file (48 KiB maximum). Follow the [v1 JSON Schema](frontend/public/category.schema.json). The server also checks duplicate keys, Unicode, unique case IDs, available category names and byte limits. Each string must contain a letter, number, punctuation mark or symbol. Avoid control or formatting characters in names. Names must be unique after Unicode normalization (NFKC), case folding and whitespace collapsing. Keep at most 32 imported categories.
+3. Choose the file, review each input and expected answer, then confirm import. Validation checks the format. Verify the answers yourself. In **Workbench**, select the imported category and choose 1, 3 or 5 distinct cases as available.
+
+Only the shared instruction and individual input go into the task prompt. The model must return one JSON string field called `answer`. The `exact-text-v1` grader compares the decoded string with `expected` including case, spaces and Unicode. Malformed responses are invalid. A valid mismatch fails. Fake mode always answers `simulation`. Imported text is data and cannot define executable graders.
+
+Imports persist in the local database. Deleting an imported category keeps its saved runs, including prompts and answers. A new import gets its own identity even if the name is reused. An unavailable setup cannot be copied. Keep the original file to recreate a category.
 
 ## Try a matched comparison
 

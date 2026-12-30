@@ -1,0 +1,25 @@
+{
+  "version": "magpie-cases-v1",
+  "name": "Parcel cutoffs",
+  "instruction": "A parcel departs today if it arrives by 15:00 inclusive. Return TODAY or NEXT as the answer.",
+  "cases": [
+    {
+      "id": "before",
+      "title": "Before cutoff",
+      "input": "Arrival 14:59",
+      "expected": "TODAY"
+    },
+    {
+      "id": "at",
+      "title": "At cutoff",
+      "input": "Arrival 15:00",
+      "expected": "TODAY"
+    },
+    {
+      "id": "after",
+      "title": "After cutoff",
+      "input": "Arrival 15:01",
+      "expected": "NEXT"
+    }
+  ]
+}

@@ -8,6 +8,7 @@ import {
   Sun,
   HardDrive,
   BookOpen,
+  Folders,
   LoaderCircle,
   Play,
   RefreshCw,
@@ -15,6 +16,7 @@ import {
 import { api, ApiError, readIncident, timestamp } from "./api";
 import type { Catalog, Detail, Incident, Report, Result, Summary } from "./api";
 import { Models } from "./Models";
+import { Cases } from "./Cases";
 import { Library } from "./Library";
 import { Pipeline } from "./Pipeline";
 import { Workbench } from "./Workbench";
@@ -127,6 +129,7 @@ const sorted = (reports: Report[]) =>
 const pages = {
   workbench: "Experiment workbench",
   models: "Models",
+  cases: "Cases",
   library: "Library",
   pipeline: "Pipeline & Project",
   incidents: "Incident review",
@@ -197,7 +200,9 @@ export function App({ initialStudio = true } = {}) {
     }
   }
 
+  const catalogRequest = useRef(0);
   function refresh() {
+    const request = ++catalogRequest.current;
     if (page === "models") {
       setError("");
       setBusy("");
@@ -212,7 +217,9 @@ export function App({ initialStudio = true } = {}) {
     if (!archive) {
       if (studio) setVisited(true);
       return run("Loading " + pages[page], async () => {
-        setCatalog(await api<Catalog>("/catalog"));
+        const data = await api<Catalog>("/catalog");
+        if (request !== catalogRequest.current) return;
+        setCatalog(data);
         if (studio) setRevision((v) => v + 1);
       });
     }
@@ -223,6 +230,7 @@ export function App({ initialStudio = true } = {}) {
         return;
       }
       const data = await api<Catalog>("/catalog");
+      if (request !== catalogRequest.current) return;
       setCatalog(data);
       if (!data.scenarios.includes(scenario))
         setScenario(data.scenarios.includes("checkout") ? "checkout" : data.scenarios[0] || "");
@@ -297,6 +305,7 @@ export function App({ initialStudio = true } = {}) {
             {([
               ["workbench", "Workbench", Play],
               ["models", "Models", HardDrive],
+              ["cases", "Cases", Folders],
               ["library", "Library", BookOpen],
               ["pipeline", "Pipeline & Project", Workflow],
             ] as const).map(([key, label, Icon]) => (
@@ -355,7 +364,9 @@ export function App({ initialStudio = true } = {}) {
             <Workbench catalog={catalog} revision={revision} />
           </div>
         )}
-        {page === "models" ? <Models key={modelRefresh} /> : page === "pipeline" ? <Pipeline fake={catalog?.model === "fake"} /> : page === "library" ? (
+        {page === "cases" ? (
+          catalog && <Cases catalog={catalog} refresh={refresh} />
+        ) : page === "models" ? <Models key={modelRefresh} /> : page === "pipeline" ? <Pipeline fake={catalog?.model === "fake"} /> : page === "library" ? (
           catalog && <Library catalog={catalog} />
         ) : studio ? null : evaluation ? (
           !busy && !error && <Evaluation rows={rows} />

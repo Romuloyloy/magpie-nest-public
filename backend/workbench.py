@@ -10,7 +10,7 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException
 from psycopg.types.json import Jsonb
 from pydantic import Field, StrictBool
 
-from . import data, registry, runner, scoring, storage, tasks
+from . import categories, data, registry, runner, scoring, storage, tasks
 from .schemas import Generate, Strict
 
 router = APIRouter()
@@ -33,8 +33,14 @@ class Plan(Generate):
 
     custom_input: dict | None = None
 
-    def resolve(self):
-        direct = tasks.SUITES.get(self.suite_id)
+    @property
+    def imported(self):
+        return (self.suite_id or "").startswith("import-")
+
+    def resolve(self, imported=None):
+        direct = categories.ExactText if imported else tasks.SUITES.get(self.suite_id)
+        if imported:
+            require(self.suite == "custom" and self.custom_input is None)
         require(
             self.prompt_version == direct.VERSION
             if direct
@@ -63,13 +69,17 @@ class Plan(Generate):
             )
         require(self.suite_id and self.cases and len(self.cases) in (1, 3, 5))
         require(len({c.id for c in self.cases}) == len(self.cases))
-        suite = next(
-            (
-                s
-                for s in data.case_suites() + tasks.catalog()
-                if s["id"] == self.suite_id
-            ),
-            None,
+        suite = (
+            categories.suite(imported)
+            if imported
+            else next(
+                (
+                    s
+                    for s in data.case_suites() + tasks.catalog()
+                    if s["id"] == self.suite_id
+                ),
+                None,
+            )
         )
         require(suite)
         index = {c["id"]: c for c in suite["cases"]}
@@ -94,7 +104,7 @@ class Plan(Generate):
     retrieval: list[StrictBool] | None = Field(default=None, min_length=1, max_length=2)
 
     def configurations(self):
-        if self.suite_id in tasks.SUITES:
+        if self.imported or self.suite_id in tasks.SUITES:
             require(self.arms is None and self.retrieval is None and self.models)
             require(
                 len(set(self.models)) == len(self.models)
@@ -241,6 +251,8 @@ def process(key, fake):
 
             # No database lock during retrieval or inference. Pass only the fixture.
             direct = tasks.SUITES.get(run.get("suite_id"))
+            if "imported_category" in run:
+                direct = categories.ExactText(run["imported_category"]["instruction"])
             if direct:
                 result = tasks.execute(direct, trial)
             else:
@@ -311,20 +323,37 @@ def expected(key: str):
         return scoring.expected(row[0])
 
 
+@router.delete("/categories/{key}")
+def delete_category(key: str, body: Strict):
+    require(gate.acquire(False), 503)
+    try:
+        return categories.remove(key)
+    finally:
+        gate.release()
+
+
 @router.post("/runs", status_code=202)
 def start(plan: Plan, background: BackgroundTasks):
-    direct = tasks.SUITES.get(plan.suite_id)
-    require(direct or plan.scenario in data.SCENARIOS)
     arms = plan.configurations()
-    cases = plan.resolve()
-    if len(arms) * len(cases) > MAX_TRIALS:
-        raise HTTPException(422, f"Choose at most {MAX_TRIALS} trials per run.")
-    incidents = (
-        cases if direct else [data.generate(c["scenario"], c["seed"]) for c in cases]
-    )
     fake = os.getenv("MODEL_PROVIDER") == "fake"
     require(gate.acquire(False), 503)
     try:
+        # Resolve imports under the same gate as deletion, before freezing the run.
+        imported = categories.get(plan.suite_id) if plan.imported else None
+        direct = categories.ExactText if imported else tasks.SUITES.get(plan.suite_id)
+        require(direct or plan.scenario in data.SCENARIOS)
+        cases = plan.resolve(imported)
+        if len(arms) * len(cases) > MAX_TRIALS:
+            raise HTTPException(422, f"Choose at most {MAX_TRIALS} trials per run.")
+        incidents = (
+            cases
+            if direct
+            else [data.generate(c["scenario"], c["seed"]) for c in cases]
+        )
+        if imported:
+            gold = {
+                case["id"]: {"answer": case["expected"]} for case in imported["cases"]
+            }
         available = {m["id"]: m for m in registry.catalog(fake)}
         selected = (
             plan.models
@@ -347,7 +376,9 @@ def start(plan: Plan, background: BackgroundTasks):
                 arm=arm,
                 prompt_version=plan.prompt_version,
                 incident=item,
-                expected=plan.custom_input.get("expected")
+                expected=gold[item["id"]]
+                if imported
+                else plan.custom_input.get("expected")
                 if plan.custom_input is not None
                 else direct.CASES[item["id"]]["expected"]
                 if direct
@@ -386,6 +417,11 @@ def start(plan: Plan, background: BackgroundTasks):
             fixture_version=direct.VERSION if direct else data.VERSION,
             encoder=None if direct else storage.ENCODER,
         )
+        if imported:
+            run.update(
+                imported_category=categories.snapshot(imported),
+                scorer_version=categories.SCORER,
+            )
         if plan.suite == "custom":
             run["cases"] = (
                 [dict(id="custom", seed=0, scenario=plan.suite_id)]

@@ -651,3 +651,109 @@ def test_nine_model_snapshot(client):
     assert saved["done"] == saved["total"] == 9
     assert all(t["incident"] == saved["trials"][0]["incident"] for t in saved["trials"])
     assert all(t["model"] == "fake" for t in saved["trials"])
+
+
+def test_category_lifecycle(client):
+    from backend import categories, workbench
+
+    doc = dict(
+        version=categories.VERSION,
+        name="Moon counts",
+        instruction="Count the moons.",
+        cases=[
+            dict(id=key, title="Count " + key, input="Moon " * n, expected=str(n))
+            for n, key in enumerate(("custom", "two", "three", "four", "five"), 1)
+        ],
+    )
+
+    def catalog():
+        return client.get("catalog").json()["case_suites"]
+
+    def remove(key):
+        return client.request("DELETE", "categories/" + key, json={})
+
+    core = catalog()
+    assert len(core) == 10 and sum(len(s["cases"]) for s in core) == 94
+    assert all(remove(s["id"]).status_code == 404 for s in core)
+    assert client.post("categories/validate", json=doc).json() == doc
+    assert catalog() == core
+    response = client.post("categories", json=doc)
+    assert response.status_code == 201
+    key = response.json()["id"]
+    assert client.get("categories/" + key).json() == dict(doc, id=key)
+    for endpoint in ("categories", "categories/validate"):
+        assert (
+            client.post(endpoint, json=dict(doc, name="\uff2doon COUNTS")).status_code
+            == 409
+        )
+    suite = catalog()[-1]
+    assert suite["imported"] and suite["id"] == key
+    assert all("expected" not in c for c in suite["cases"])
+    choices = [dict(id=c["id"], seed=0) for c in doc["cases"]]
+    plan = dict(
+        suite="custom",
+        scenario=key,
+        suite_id=key,
+        prompt_version=categories.VERSION,
+        seed=0,
+        cases=choices,
+        models=["4b", "8b"],
+    )
+    for change in (
+        dict(retrieval=[False]),
+        dict(arms=["4b-direct"]),
+        dict(custom_input={}),
+        dict(prompt_version="triage-v2"),
+        dict(seed=1),
+        dict(scenario="checkout"),
+        dict(cases=choices[:2]),
+        dict(cases=[choices[0]] * 3),
+        dict(cases=[dict(id="absent", seed=0)]),
+        dict(cases=[dict(id="custom", seed=1)]),
+    ):
+        assert client.post("runs", json=dict(plan, **change)).status_code == 422
+    with workbench.gate:
+        assert remove(key).status_code == 503
+    for count in (1, 3, 5):
+        created = client.post("runs", json=dict(plan, cases=choices[:count]))
+        assert created.status_code == 202, created.text
+        path = "runs/" + created.json()["id"]
+        run = client.get(path).json()
+        assert run["status"] == "completed" and run["total"] == count * 2
+        assert run["scorer_version"] == "exact-text-v1"
+        assert run["imported_category"] == categories.snapshot(dict(doc, id=key))
+        for trial, case in zip(run["trials"], doc["cases"][:count] * 2, strict=True):
+            assert trial["incident"]["input"] == case["input"]
+            assert trial["expected"] == {"answer": case["expected"]}
+            assert trial["report"]["output"] == {"answer": "simulation"}
+            assert trial["grade"]["verdict"] == "fail"
+    assert remove(key).json() == {"deleted": True}
+    assert catalog() == core
+    assert client.get("categories/" + key).status_code == 404
+    new = client.post("categories", json=doc).json()["id"]
+    assert new != key and remove(key).status_code == 404
+    assert client.post("runs", json=plan).status_code == 404
+    assert client.get(path).json() == run
+    assert remove(new).status_code == 200
+
+
+def test_category_upload_transport(client):
+    for endpoint in ("categories", "categories/validate"):
+        assert client.post(endpoint, content=b"{}").status_code == 415
+        headers = {"Content-Type": "application/json"}
+        assert (
+            client.post(endpoint, headers=headers, content=b" " * 49153).status_code
+            == 413
+        )
+        assert (
+            client.post(
+                endpoint, headers=headers, content=b'{"id":"a","id":"b"}'
+            ).status_code
+            == 422
+        )
+        assert (
+            client.post(
+                endpoint, headers={"Sec-Fetch-Site": "cross-site"}, json={}
+            ).status_code
+            == 422
+        )
