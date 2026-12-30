@@ -12,6 +12,16 @@ afterEach(() => {
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
 });
+function mockDialog() {
+	const dialog = document.querySelector("dialog") as HTMLDialogElement;
+	dialog.showModal = () => {
+		dialog.open = true;
+	};
+	dialog.close = () => {
+		dialog.open = false;
+		dialog.dispatchEvent(new Event("close"));
+	};
+}
 const profile = { id: "4b", label: "Small", tag: "example", digest: "abc" };
 function inventory(status: string) {
 	return Promise.resolve({
@@ -36,14 +46,7 @@ it("only downloads on request and confirms the exact installation before removal
 		id: "4b",
 		action: "download",
 	});
-	const dialog = document.querySelector("dialog") as HTMLDialogElement;
-	dialog.showModal = () => {
-		dialog.open = true;
-	};
-	dialog.close = () => {
-		dialog.open = false;
-		dialog.dispatchEvent(new Event("close"));
-	};
+	mockDialog();
 	fireEvent.click(remove);
 	fireEvent.click(screen.getByText("Keep model"));
 	expect(fetch).toHaveBeenCalledTimes(3);
@@ -87,10 +90,45 @@ it("rejoins a transfer and cancels only its operation", async () => {
 	render(<Models />);
 	const bar = await screen.findByRole("progressbar");
 	expect(bar.getAttribute("value")).toBe("25");
+	mockDialog();
 	fireEvent.click(screen.getByText("Cancel download"));
+	fireEvent.click(screen.getByText("Keep downloading"));
+	expect(fetch).toHaveBeenCalledTimes(1);
+	fireEvent.click(screen.getByText("Cancel download"));
+	fireEvent.click(screen.getByText("Confirm cancellation"));
 	await screen.findByRole("button", { name: "Download Small" });
 	expect(fetch.mock.calls[1][1]).toMatchObject({
 		method: "DELETE",
 		body: JSON.stringify({ operation: "one" }),
 	});
+});
+
+it("withdraws confirmation when installation wins the race", async () => {
+	const fetch = vi
+		.fn()
+		.mockResolvedValueOnce({
+			ok: true,
+			json: async () => ({
+				profiles: [{ ...profile, status: "missing", experimental: true }],
+				job: {
+					id: "4b",
+					action: "download",
+					operation: "two",
+					active: true,
+					message: "Connecting",
+				},
+			}),
+		})
+		.mockImplementation(() => inventory("installed"));
+	vi.stubGlobal("fetch", fetch);
+	render(<Models />);
+	mockDialog();
+	fireEvent.click(await screen.findByText("Cancel download"));
+	expect(screen.queryByText(/experimental/i)).toBeNull();
+	await screen.findByText(/This model is installed/, {}, { timeout: 3000 });
+	expect(screen.queryByText("Confirm cancellation")).toBeNull();
+	fireEvent.click(screen.getByText("Close"));
+	expect(fetch.mock.calls.every(([, opts]) => opts.method === "GET")).toBe(
+		true,
+	);
 });

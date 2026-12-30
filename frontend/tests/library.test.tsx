@@ -97,6 +97,7 @@ it("distinguishes unknown availability and escapes case text without launching",
 	);
 	expect(await screen.findByText("<b>text</b>")).toBeTruthy();
 	fireEvent.click(screen.getByRole("button", { name: /Models/ }));
+	expect(screen.queryByText(/experimental/i)).toBeNull();
 	expect(screen.getByText("Availability unknown")).toBeTruthy();
 	expect(screen.getByText("test:4b")).toBeTruthy();
 	expect(screen.getByText("About 14 GB")).toBeTruthy();

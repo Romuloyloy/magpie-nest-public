@@ -21,7 +21,7 @@ export function Models() {
 	const [error, setError] = useState("");
 	const [pending, setPending] = useState(false);
 	const dialog = useRef<HTMLDialogElement>(null);
-	const [chosen, choose] = useState<Profile>();
+	const [chosen, choose] = useState<{ profile: Profile; operation?: string }>();
 	useEffect(() => {
 		if (chosen) dialog.current?.showModal();
 	}, [chosen]);
@@ -86,6 +86,15 @@ export function Models() {
 			? Math.floor((1000 * progress.completed) / progress.total) / 10
 			: undefined;
 	const active = inventory?.profiles.find((p) => p.id === job?.id);
+	const stopping = chosen?.operation;
+	const stale =
+		stopping &&
+		(progress?.operation !== stopping ||
+			progress.canceling ||
+			progress.finalizing);
+	const installed = inventory?.profiles.some(
+		(p) => p.id === chosen?.profile.id && p.status === "installed",
+	);
 	return (
 		<section className="stack model-manager">
 			<div className="panel stack">
@@ -132,9 +141,10 @@ export function Models() {
 						<article key={p.id} className="panel stack">
 							<span className="eyebrow">
 								{p.status === "missing" ? "Not installed" : p.status}
-								{p.experimental ? " / experimental" : ""}
 							</span>
-							<h3>{p.label}</h3>
+							<h3 id={"profile-" + p.id} tabIndex={-1}>
+								{p.label}
+							</h3>
 							{progress?.id === p.id && (
 								<div className="transfer stack">
 									<strong>
@@ -156,7 +166,9 @@ export function Models() {
 												className="secondary"
 												type="button"
 												disabled={pending || progress.canceling}
-												onClick={() => change(p, progress.operation)}
+												onClick={() =>
+													choose({ profile: p, operation: progress.operation })
+												}
 											>
 												Cancel download
 											</button>
@@ -185,7 +197,7 @@ export function Models() {
 										disabled={pending || job?.active}
 										onClick={() => {
 											if (installed) {
-												choose(p);
+												choose({ profile: p });
 											} else void change(p);
 										}}
 									>
@@ -197,7 +209,11 @@ export function Models() {
 				})}
 			</div>
 			<dialog
-				onClose={() => choose(undefined)}
+				onClose={() => {
+					if (stale)
+						document.getElementById("profile-" + chosen?.profile.id)?.focus();
+					choose(undefined);
+				}}
 				ref={dialog}
 				aria-labelledby="remove-heading"
 				aria-describedby="remove-copy"
@@ -205,29 +221,51 @@ export function Models() {
 			>
 				{chosen && (
 					<div className="stack">
-						<h2 id="remove-heading">Remove {chosen.label}?</h2>
-						<p id="remove-copy">
-							This removes {chosen.tag} for everyone using this local Ollama
-							volume. Saved results stay available. To run it again you will
-							need to download it.
+						<h2 id="remove-heading">
+							{stale
+								? "Download update for"
+								: stopping
+									? "Cancel download for"
+									: "Remove"}{" "}
+							{chosen.profile.label}
+							{stale ? "" : "?"}
+						</h2>
+						<p id="remove-copy" aria-live="polite">
+							{stale ? (
+								installed ? (
+									"This model is installed. No cancellation was sent."
+								) : (
+									"This transfer can no longer be canceled. Check its latest status in Models."
+								)
+							) : stopping ? (
+								"This stops the transfer. Ollama may keep partial files and reuse them when you retry. Abandoned downloads can take up disk space."
+							) : (
+								<>
+									This removes {chosen.profile.tag} for everyone using this
+									local Ollama volume. Saved results stay available. To run it
+									again you will need to download it.
+								</>
+							)}
 						</p>
 						<button
 							type="button"
 							className="secondary"
 							onClick={() => dialog.current?.close()}
 						>
-							Keep model
+							{stale ? "Close" : stopping ? "Keep downloading" : "Keep model"}
 						</button>
-						<button
-							type="button"
-							className="primary"
-							onClick={() => {
-								dialog.current?.close();
-								void change(chosen);
-							}}
-						>
-							Confirm removal
-						</button>
+						{!stale && (
+							<button
+								type="button"
+								className="primary"
+								onClick={() => {
+									dialog.current?.close();
+									void change(chosen.profile, chosen.operation);
+								}}
+							>
+								{stopping ? "Confirm cancellation" : "Confirm removal"}
+							</button>
+						)}
 					</div>
 				)}
 			</dialog>

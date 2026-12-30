@@ -29,7 +29,6 @@ function Models({ models }: { models: Catalog["models"] }) {
 					<article key={m.id}>
 						<div className="lib-meta">
 							<strong>{availability[m.status]}</strong>
-							{m.experimental && <span>Experimental</span>}
 						</div>
 						<h2>{m.label}</h2>
 						<code>{m.tag}</code>

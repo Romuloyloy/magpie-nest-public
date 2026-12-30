@@ -506,7 +506,6 @@ export function Configure({
 								{p.label}
 								<small id={`status-${p.id}`}>
 									{p.status}
-									{p.experimental ? " / experimental" : ""}
 									{p.download && ` / ~${p.download}`}
 									{p.think === "low" && " / low reasoning"}
 									{p.placement && <span> {p.placement}</span>}
