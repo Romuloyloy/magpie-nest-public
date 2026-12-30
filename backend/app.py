@@ -1,7 +1,7 @@
-"""Local-only HTTP workflow. No side effects beyond the project database."""
+"""Local-only HTTP workflow. Local records and curated model management."""
 
 import os
-from . import tasks
+from . import tasks, models
 from .workbench import gate, router, recover, MAX_TRIALS, DEFAULT_MODEL
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -40,6 +40,7 @@ app = FastAPI(
     title="Yellow Magpie Nest", lifespan=lifespan, docs_url=None, redoc_url=None
 )
 app.include_router(router, prefix=API)
+app.include_router(models.router, prefix=API)
 app.add_middleware(
     TrustedHostMiddleware,
     allowed_hosts=["localhost", str(IPv4Address(127 << 24 | 1))],
@@ -82,14 +83,14 @@ async def local_only(request, call_next):
         ):
             return error(422, "invalid_input")
         if (
-            request.url.path.endswith(("/incidents", "/runs"))
+            request.url.path.endswith(("/incidents", "/runs", "/models"))
             or request.method == "DELETE"
         ) and request.headers.get("content-type", "").split(";")[
             0
         ] != "application/json":
             return error(422, "invalid_input")
     response = await call_next(request)
-    if request.url.path.startswith(API + "/runs"):
+    if request.url.path.startswith((API + "/runs", API + "/models", API + "/catalog")):
         response.headers["Cache-Control"] = "no-store"
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
@@ -166,19 +167,19 @@ def detail(key: str):
 
 
 def run(incident, initial=False):
-    tag = model()
-    if not tag or (
-        tag != "fake"
-        and not any(
-            m["tag"] == tag and m["status"] == "installed"
-            for m in registry.catalog(False)
-        )
-    ):
-        return error(503, "unsupported_model")
     key = incident["id"]
     if not gate.acquire(blocking=False):
         return error(503, "busy", None if initial else key)
     try:
+        tag = model()
+        if not tag or (
+            tag != "fake"
+            and not any(
+                m["tag"] == tag and m["status"] == "installed"
+                for m in registry.catalog(False)
+            )
+        ):
+            return error(503, "unsupported_model")
         if initial:
             with storage.connect() as db:
                 if not db.execute(

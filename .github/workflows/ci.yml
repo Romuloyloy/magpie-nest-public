@@ -48,10 +48,10 @@ jobs:
           python -m pytest -q --ignore=tests/test_api.py
       - name: Validate both Compose configurations
         run: |
-          python scripts/stack.py cpu config -q
-          python scripts/stack.py gpu config -q
+          docker compose config -q
+          docker compose -f compose.yaml -f compose.gpu.yaml config -q
       - name: Build release image and verify V1 migration, experiment lifecycle and grading on disposable pgvector
         run: |
-          python scripts/stack.py cpu build app
-          python scripts/stack.py cpu up -d --wait db
-          python scripts/stack.py cpu run --rm --no-deps -e TEST_DATABASE=disposable -e MODEL_PROVIDER=fake app python -m pytest -p no:cacheprovider -q
+          docker compose build app
+          docker compose up -d --wait db
+          docker compose run --rm --no-deps -e TEST_DATABASE=disposable -e MODEL_PROVIDER=fake app python -m pytest -p no:cacheprovider -q

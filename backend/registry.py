@@ -38,15 +38,39 @@ def _profile(
 
 
 MODELS = {
-    "4b": _profile("4b", "Qwen3", "4B", "qwen3:4b-q4_K_M"),
-    "8b": _profile("8b", "Qwen3", "8B", "qwen3:8b-q4_K_M"),
-    "qwen35-4b": _profile("qwen35-4b", "Qwen3.5", "4B", "qwen3.5:4b-q4_K_M", True),
+    "4b": _profile(
+        "4b",
+        "Qwen3",
+        "4B",
+        "qwen3:4b-q4_K_M",
+        download="2.6 GB",
+        placement="Start here for lower memory use.",
+    ),
+    "8b": _profile(
+        "8b",
+        "Qwen3",
+        "8B",
+        "qwen3:8b-q4_K_M",
+        download="5.2 GB",
+        placement="Allow extra memory for context.",
+    ),
+    "qwen35-4b": _profile(
+        "qwen35-4b",
+        "Qwen3.5",
+        "4B",
+        "qwen3.5:4b-q4_K_M",
+        True,
+        download="3.3 GB",
+        placement="Allow extra memory for vision layers.",
+    ),
     "ministral3-8b": _profile(
         "ministral3-8b",
         "Ministral 3",
         "8B",
         "ministral-3:8b-instruct-2512-q4_K_M",
         True,
+        download="6 GB",
+        placement="Tight on 8 GB VRAM. CPU offload possible.",
     ),
     "qwen35-9b": _profile(
         "qwen35-9b",
@@ -149,14 +173,16 @@ ARMS = {arm(key, rag): (key, rag) for key in MODELS for rag in (True, False)}
 _MAX_BYTES = 256 * 1024
 
 
+def connection(timeout):
+    url = urlsplit(os.getenv("OLLAMA_URL", "http://ollama:11434"))
+    if url.scheme != "http" or url.hostname not in {"ollama", "localhost"}:
+        raise ValueError("Unsupported runtime")
+    return closing(HTTPConnection(url.hostname, url.port or 11434, timeout=timeout))
+
+
 def _inventory():
     try:
-        url = urlsplit(os.getenv("OLLAMA_URL", "http://ollama:11434"))
-        if url.scheme != "http" or url.hostname not in {"ollama", "localhost"}:
-            return None
-        with closing(
-            HTTPConnection(url.hostname, url.port or 11434, timeout=2)
-        ) as conn:
+        with connection(2) as conn:
             conn.request("GET", "/api/tags")
             response = conn.getresponse()
             if response.status != 200:
@@ -169,17 +195,18 @@ def _inventory():
         return None
     if not isinstance(payload, dict) or not isinstance(payload.get("models"), list):
         return None
-    allowed = {profile["tag"] for profile in MODELS.values()}
+    allowed = {p["tag"].casefold(): p["tag"] for p in MODELS.values()}
     found = {}
     for row in payload["models"]:
         if not isinstance(row, dict) or not isinstance(row.get("name"), str):
             return None
-        tag = row["name"]
-        if tag not in allowed:
+        tag = allowed.get(row["name"].casefold())
+        if not tag:
             continue
         digest = row.get("digest")
         if (
-            tag in found
+            row["name"] != tag
+            or tag in found
             or row.get("remote_host")
             or row.get("remote_model")
             or not isinstance(digest, str)

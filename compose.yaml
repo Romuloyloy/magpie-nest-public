@@ -37,7 +37,9 @@ services:
       timeout: 4s
       retries: 20
     ports:
-      - "${LOOPBACK:?Use scripts/stack.py}:8040:8040"
+      - target: 8040
+        published: "${APP_PORT:-8040}"
+        host_ip: "127.0.0.1"
     environment:
       MODEL_TAG: ${MODEL_TAG:-qwen3:8b-q4_K_M}
       MODEL_PROVIDER: ${MODEL_PROVIDER:-ollama}
@@ -55,7 +57,6 @@ services:
         condition: service_healthy
 volumes:
   weights:
-    name: yellow-magpie-weights
-    external: true
+    name: ${WEIGHTS_VOLUME:-yellow-magpie-weights}
   records:
   socket:

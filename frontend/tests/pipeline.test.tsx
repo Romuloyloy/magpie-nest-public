@@ -17,5 +17,5 @@ it("explains each path and opens local setup without launching a run", () => {
   const setup = screen.getByText("Start the local stack");
   fireEvent.click(setup);
   expect(setup.closest("details")?.open).toBe(true);
-  expect(screen.getByText(/python scripts\/stack.py cpu/)).toBeTruthy();
+  expect(screen.getByText(/docker compose up/)).toBeTruthy();
 });

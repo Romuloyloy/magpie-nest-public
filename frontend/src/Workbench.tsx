@@ -613,7 +613,13 @@ export function Workbench({
 		suite: "custom",
 		suite_id: catalog.case_suites[0].id,
 		cases: [{ id, seed }],
-		models: [catalog.default_model],
+		models: catalog.models
+			.filter(
+				(p) =>
+					p.id === catalog.default_model &&
+					["installed", "fake"].includes(p.status),
+			)
+			.map((p) => p.id),
 		retrieval: [true],
 		prompt_version: "triage-v2",
 	});

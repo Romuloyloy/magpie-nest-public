@@ -67,9 +67,9 @@ export function Pipeline({ fake = false }: { fake?: boolean }) {
         <p>React and Vite power Workbench. A Python FastAPI backend coordinates the trials and stores snapshots in PostgreSQL. Docker Compose runs the stack locally.</p>
         <details>
           <summary>Start the local stack</summary>
-          <p>With Python and Docker Compose ready, run this from the project folder for CPU mode. Replace <code>cpu</code> with <code>gpu</code> for NVIDIA passthrough.</p>
-          <code className="nf-command">python scripts/stack.py cpu up -d --build --wait</code>
-          <p>Startup does not download model weights. Follow the README to install a supported model. Keep the dashboard private.</p>
+          <p>Run from the project folder with Docker Engine and Compose. See the README for NVIDIA passthrough.</p>
+          <code className="nf-command">docker compose up -d --build --wait</code>
+          <p>Startup does not download model weights. Open <a href="#models">Models</a> to install a supported model. Keep the dashboard private.</p>
         </details>
         <details>
           <summary>Development agents and automated checks</summary>

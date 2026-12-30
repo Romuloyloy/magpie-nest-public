@@ -138,7 +138,7 @@ def require(ok, status=422):
                 404: "Record missing",
                 409: "Record changed or busy",
                 422: "Check the experiment settings or confirmation",
-                503: "Analysis busy",
+                503: "Run or model change in progress. Check Models and retry later.",
             }[status],
         )
 
@@ -323,76 +323,76 @@ def start(plan: Plan, background: BackgroundTasks):
         cases if direct else [data.generate(c["scenario"], c["seed"]) for c in cases]
     )
     fake = os.getenv("MODEL_PROVIDER") == "fake"
-    available = {m["id"]: m for m in registry.catalog(fake)}
-    selected = (
-        plan.models
-        if direct
-        else list(dict.fromkeys(registry.ARMS[a][0] for a in arms))
-    )
-    profiles = [available[key] for key in selected]
-    if not fake and any(m["status"] != "installed" for m in profiles):
-        raise HTTPException(
-            409,
-            "A selected model is missing or could not be verified locally. Refresh the catalog.",
-        )
-    retrieval = not direct and any(registry.ARMS[a][1] for a in arms)
-    try:
-        limit = storage.top_k() if retrieval else None
-    except ValueError:
-        raise HTTPException(503, "Invalid retrieval configuration.") from None
-    trials = [
-        dict(
-            arm=arm,
-            prompt_version=plan.prompt_version,
-            incident=item,
-            expected=plan.custom_input.get("expected")
-            if plan.custom_input is not None
-            else direct.CASES[item["id"]]["expected"]
-            if direct
-            else scoring.expected(item),
-            status="pending",
-            model="fake"
-            if fake
-            else (
-                registry.MODELS[arm.removesuffix("-direct")]["tag"]
-                if direct
-                else runner.TAGS[arm]
-            ),
-            elapsed_ms=None,
-            report=None,
-            grade=None,
-        )
-        for arm in arms
-        for item in incidents
-    ]
-    run = dict(
-        **plan.model_dump(exclude={"arms", "models", "retrieval"}),
-        arms=arms,
-        profiles=profiles,
-        id=uuid4().hex,
-        title="",
-        created_at=now(),
-        finished_at=None,
-        status="running",
-        total=len(trials),
-        trials=trials,
-        snapshot_version=1,
-        benchmark_version="workbench-v1",
-        scorer_version=f"{direct.VERSION}-exact-v1" if direct else "it-triage-v2",
-        retrieval_version="pgvector-cosine-v1" if retrieval else None,
-        retrieval_top_k=limit,
-        fixture_version=direct.VERSION if direct else data.VERSION,
-        encoder=None if direct else storage.ENCODER,
-    )
-    if plan.suite == "custom":
-        run["cases"] = (
-            [dict(id="custom", seed=0, scenario=plan.suite_id)]
-            if plan.custom_input
-            else cases
-        )
-    summarize(run)
     require(gate.acquire(False), 503)
     try:
+        available = {m["id"]: m for m in registry.catalog(fake)}
+        selected = (
+            plan.models
+            if direct
+            else list(dict.fromkeys(registry.ARMS[a][0] for a in arms))
+        )
+        profiles = [available[key] for key in selected]
+        if not fake and any(m["status"] != "installed" for m in profiles):
+            raise HTTPException(
+                409,
+                "A selected model is missing or could not be verified locally. Refresh the catalog.",
+            )
+        retrieval = not direct and any(registry.ARMS[a][1] for a in arms)
+        try:
+            limit = storage.top_k() if retrieval else None
+        except ValueError:
+            raise HTTPException(503, "Invalid retrieval configuration.") from None
+        trials = [
+            dict(
+                arm=arm,
+                prompt_version=plan.prompt_version,
+                incident=item,
+                expected=plan.custom_input.get("expected")
+                if plan.custom_input is not None
+                else direct.CASES[item["id"]]["expected"]
+                if direct
+                else scoring.expected(item),
+                status="pending",
+                model="fake"
+                if fake
+                else (
+                    registry.MODELS[arm.removesuffix("-direct")]["tag"]
+                    if direct
+                    else runner.TAGS[arm]
+                ),
+                elapsed_ms=None,
+                report=None,
+                grade=None,
+            )
+            for arm in arms
+            for item in incidents
+        ]
+        run = dict(
+            **plan.model_dump(exclude={"arms", "models", "retrieval"}),
+            arms=arms,
+            profiles=profiles,
+            id=uuid4().hex,
+            title="",
+            created_at=now(),
+            finished_at=None,
+            status="running",
+            total=len(trials),
+            trials=trials,
+            snapshot_version=1,
+            benchmark_version="workbench-v1",
+            scorer_version=f"{direct.VERSION}-exact-v1" if direct else "it-triage-v2",
+            retrieval_version="pgvector-cosine-v1" if retrieval else None,
+            retrieval_top_k=limit,
+            fixture_version=direct.VERSION if direct else data.VERSION,
+            encoder=None if direct else storage.ENCODER,
+        )
+        if plan.suite == "custom":
+            run["cases"] = (
+                [dict(id="custom", seed=0, scenario=plan.suite_id)]
+                if plan.custom_input
+                else cases
+            )
+        summarize(run)
         with storage.connect() as db:
             db.execute(
                 "INSERT INTO experiments(id,snapshot) VALUES (%s,%s)",

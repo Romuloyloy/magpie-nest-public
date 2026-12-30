@@ -86,36 +86,29 @@ git clone https://github.com/Romuloyloy/magpie-nest-public.git yellow-magpie-nes
 cd yellow-magpie-nest
 ```
 
-Use Python 3.11+ and a running Docker Linux engine with Compose v2.30+. Node 24 is only needed for client development outside Docker. The GPU path requires NVIDIA passthrough. For a first walkthrough without weights, set `MODEL_PROVIDER=fake` in a new `.env` file and run `python scripts/stack.py cpu up -d --build --wait`. Skip the GPU commands and model downloads and go directly to the dashboard. Remove the fake setting before switching to real inference.
-
-For the GPU path, use the following commands. The launcher publishes one loopback port. Keep it private. This single-reviewer demo has no login system.
+Extract the source ZIP or clone this repository. From its root, with Docker Engine running Linux containers and integrated Compose v2.30+ run:
 
 ```sh
-python scripts/stack.py gpu up -d --build --wait
-python scripts/stack.py gpu exec ollama ollama list
+docker compose up -d --build --wait
 ```
 
-The launcher creates or reuses the external volume `yellow-magpie-weights`. Download only the tags you need. Qwen3 8B is the original default. Startup, selection and run requests never pull weights.
+Open [Models](http://localhost:8040/#models). Startup fetches images and build dependencies, never model weights. No host Python, Node or Ollama needed. Choose **Download** for one profile at a time (internet and free Docker disk space required). Start small with Qwen3 4B. Allow more free memory than the download size for context, runtime and other services. CPU inference can be slow. In Workbench select an installed profile. For a simulation only, set `MODEL_PROVIDER=fake` in a local `.env` before startup. Fake mode disables weight changes.
+
+For NVIDIA acceleration use this instead, with compatible hardware, a working NVIDIA driver and GPU passthrough configured in Docker (NVIDIA Container Toolkit on Linux, supported WSL2 GPU integration on Windows). Docker alone does not provide GPU support.
 
 ```sh
-python scripts/stack.py gpu exec ollama ollama pull qwen3:8b-q4_K_M
-python scripts/stack.py gpu exec ollama ollama pull qwen3:4b-q4_K_M
-python scripts/stack.py gpu exec ollama ollama pull qwen3.5:4b-q4_K_M
-python scripts/stack.py gpu exec ollama ollama pull ministral-3:8b-instruct-2512-q4_K_M
-python scripts/stack.py gpu exec ollama ollama pull qwen3.5:9b-q4_K_M
-python scripts/stack.py gpu exec ollama ollama pull gemma4:12b-it-q4_K_M
-python scripts/stack.py gpu exec ollama ollama pull qwen3:14b-q4_K_M
-python scripts/stack.py gpu exec ollama ollama pull gpt-oss:20b
-python scripts/stack.py gpu exec ollama ollama pull qwen3.5:27b-q4_K_M
+docker compose -f compose.yaml -f compose.gpu.yaml up -d --build --wait
 ```
+
+Keep this single-worker app private on loopback. Downloads continue across navigation. After an interruption refresh inventory and retry manually. Model changes and inference are mutually exclusive within this app. Confirmed removal deletes that tag from the persistent `yellow-magpie-weights` volume, including installations from previous versions. Shared layers may remain. Saved runs keep their original snapshots. Never share this volume between running servers or modify it externally during use. Set `WEIGHTS_VOLUME` to a unique name for a separate project. Never use `down -v` or prune project volumes. Compose now manages the named volume and may warn when reusing an older external volume.
 
 Refresh the dashboard after pulling. **Missing** means the exact tag was absent. **Unknown** means local availability could not be confirmed. Both block launch. **Installed** verifies the local tag, not its accuracy or speed. See [V3 registry and hardware checks](docs/V3.md).
 
 Open [the dashboard](http://localhost:8040). For the original flow, open **Saved incidents**, choose **checkout**, use a fresh multiple of five as the seed and click **Generate & analyze**. Follow a numbered citation, compare the symptom with the recommendation and mark reviewed. Try **telemetry** for a missing-runbook abstention. Retry after a dependency error to keep the same incident. Existing IDs return a conflict.
 
-For CPU-only use, replace `gpu` with `cpu` throughout. To change the original incident model, set `MODEL_TAG` in that ignored file and repeat startup. Only use locally available tags. The default 8B profile runs at 4096 context with one request at a time. Initial startup may be slow. After image and weight downloads, ordinary use needs no external API.
+To change the original incident model, set `MODEL_TAG` in `.env` and repeat startup. Only use locally available tags. The default 8B profile runs at 4096 context with one request at a time. Initial startup may be slow. After image and weight downloads, ordinary use needs no external API.
 
-Stop with `python scripts/stack.py gpu stop`. Resume with `python scripts/stack.py gpu up -d --wait`. Reports and model files persist. Never share the weights volume with another running Ollama process.
+Stop with `docker compose stop`. Resume with `the same startup command`. Reports and model files persist. Never share the weights volume with another running Ollama process.
 
 ## Developer checks
 

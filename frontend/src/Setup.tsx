@@ -462,6 +462,13 @@ export function Configure({
 				)}
 				<fieldset>
 					<legend>Local models</legend>
+					{!catalog.models.some(usable) && (
+						<p role="status">
+							No verified local models. Check Ollama or download a model to
+							start.
+						</p>
+					)}
+					<a href="#models">Manage models</a>
 					{catalog.models.map((p) => (
 						<label key={p.id}>
 							<input

@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Moon,
   Sun,
+  HardDrive,
   BookOpen,
   LoaderCircle,
   Play,
@@ -13,6 +14,7 @@ import {
 } from "lucide-react";
 import { api, ApiError, readIncident, timestamp } from "./api";
 import type { Catalog, Detail, Incident, Report, Result, Summary } from "./api";
+import { Models } from "./Models";
 import { Library } from "./Library";
 import { Pipeline } from "./Pipeline";
 import { Workbench } from "./Workbench";
@@ -124,6 +126,7 @@ const sorted = (reports: Report[]) =>
 
 const pages = {
   workbench: "Experiment workbench",
+  models: "Models",
   library: "Library",
   pipeline: "Pipeline & Project",
   incidents: "Incident review",
@@ -145,6 +148,7 @@ export function App({ initialStudio = true } = {}) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [visited, setVisited] = useState(studio);
   const [revision, setRevision] = useState(0);
+  const [modelRefresh, setModelRefresh] = useState(0);
   const [catalog, setCatalog] = useState<Catalog>();
   const [rows, setRows] = useState<Result[]>([]);
   const [items, setItems] = useState<Summary[]>([]);
@@ -194,6 +198,12 @@ export function App({ initialStudio = true } = {}) {
   }
 
   function refresh() {
+    if (page === "models") {
+      setError("");
+      setBusy("");
+      setModelRefresh(v => v + 1);
+      return;
+    }
     if (page === "pipeline") {
       setBusy("");
       setError("");
@@ -201,7 +211,7 @@ export function App({ initialStudio = true } = {}) {
     }
     if (!archive) {
       if (studio) setVisited(true);
-      return run(studio ? "Loading workbench" : "Loading library", async () => {
+      return run("Loading " + pages[page], async () => {
         setCatalog(await api<Catalog>("/catalog"));
         if (studio) setRevision((v) => v + 1);
       });
@@ -286,6 +296,7 @@ export function App({ initialStudio = true } = {}) {
           <nav aria-label="Workspace">
             {([
               ["workbench", "Workbench", Play],
+              ["models", "Models", HardDrive],
               ["library", "Library", BookOpen],
               ["pipeline", "Pipeline & Project", Workflow],
             ] as const).map(([key, label, Icon]) => (
@@ -296,7 +307,7 @@ export function App({ initialStudio = true } = {}) {
           </nav>
           <div className="model">
             <span className="local-dot" aria-hidden="true" />
-            {archive ? "IT archive" : catalog?.model === "fake" ? "Fake provider" : "Local only"}
+            {archive ? "IT archive" : page === "models" ? "Storage" : catalog?.model === "fake" ? "Fake provider" : "Local only"}
           </div>
           <ThemeSwitch />
         </div>
@@ -304,7 +315,7 @@ export function App({ initialStudio = true } = {}) {
       <main className="wrap dashboard">
         <div className="between heading">
           <div>
-            <span className="eyebrow">{archive ? "Archive" : page === "pipeline" ? "Behind the benchmark" : page === "library" ? "Reference collection" : catalog?.model === "fake" ? "Simulated provider" : "Local benchmarks"}</span>
+            <span className="eyebrow">{archive ? "Archive" : page === "pipeline" ? "Behind the benchmark" : page === "models" ? "Local runtime" : page === "library" ? "Reference collection" : catalog?.model === "fake" ? "Simulated provider" : "Local benchmarks"}</span>
             <h1 ref={heading} tabIndex={-1}>{pages[page]}</h1>
           </div>
           {page !== "pipeline" && (
@@ -344,7 +355,7 @@ export function App({ initialStudio = true } = {}) {
             <Workbench catalog={catalog} revision={revision} />
           </div>
         )}
-        {page === "pipeline" ? <Pipeline fake={catalog?.model === "fake"} /> : page === "library" ? (
+        {page === "models" ? <Models key={modelRefresh} /> : page === "pipeline" ? <Pipeline fake={catalog?.model === "fake"} /> : page === "library" ? (
           catalog && <Library catalog={catalog} />
         ) : studio ? null : evaluation ? (
           !busy && !error && <Evaluation rows={rows} />
