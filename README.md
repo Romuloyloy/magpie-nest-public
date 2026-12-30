@@ -135,7 +135,7 @@ Stop with `docker compose stop`. Resume with `the same startup command`. Reports
 
 ### Register another installed model
 
-In **Models → Add model**, select a trusted local tag on this project's Ollama server, check its digest and choose **Register model**. Registration never downloads weights. The picker excludes curated and already registered tags and conflicting digests. It lists up to 32 candidates with simple local `name:tag` names. Registration checks local completion and template metadata. Check the license and hardware needs yourself. Structured output and inference are untested. The local-v1 policy requests thinking off.
+In **Models → Add model**, select a trusted local tag on this project's Ollama server, check its digest and choose **Register model**. Registration never downloads weights. The picker excludes curated and already registered tags and conflicting digests. It lists up to 32 candidates with simple local `name:tag` names. Registration checks local completion metadata and looks for common Go or Jinja expressions that print the input. This heuristic may exclude valid templates and cannot prove a template uses the full prompt. Check the license and hardware needs yourself. Structured output and inference are untested. The local-v1 policy requests thinking off.
 
 Optional example for a new download, only while the app and queue are idle. Use the same Compose project and file options as startup. This uses the internet and Docker disk space.
 

@@ -344,3 +344,29 @@ it("extends a read-only copy without a database ID and recovers from a save conf
 		],
 	});
 });
+
+it("blocks an installed model during downloads and recovers after the queue drains", async () => {
+	const profiles = [{ ...catalog.models[0], status: "installed" as const }];
+	let active = true;
+	vi.stubGlobal("fetch", async (path: string) =>
+		Response.json(
+			path.endsWith("/models")
+				? { profiles, job: { active }, queue: active ? [{ id: "next" }] : [] }
+				: { items: [] },
+		),
+	);
+	render(
+		<Workbench
+			catalog={{ ...catalog, models: profiles, model: "local" }}
+			revision={1}
+		/>,
+	);
+	await screen.findByText("No active run");
+	await screen.findByText(/Wait for model changes/);
+	const button = screen.getByRole<HTMLButtonElement>("button", {
+		name: "Start run",
+	});
+	expect(button.disabled).toBe(true);
+	active = false;
+	await waitFor(() => expect(button.disabled).toBe(false), { timeout: 3000 });
+});

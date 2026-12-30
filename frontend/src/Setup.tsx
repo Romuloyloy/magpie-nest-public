@@ -38,6 +38,7 @@ export function Configure({
 	set,
 	start,
 	blocked,
+	modelNotice,
 	revision,
 }: {
 	headingRef?: Ref<HTMLHeadingElement>;
@@ -46,6 +47,7 @@ export function Configure({
 	set: (next: Setup) => void;
 	start: () => void;
 	blocked: boolean;
+	modelNotice?: string;
 	revision: number;
 }) {
 	const { scenario, suite, seed, models, retrieval, legacy } = setup;
@@ -634,20 +636,22 @@ export function Configure({
 					</>
 				)}
 				{unavailable.length > 0 && (
-					<div role="alert">
-						Missing selection:{" "}
-						{unavailable
-							.map(
-								(id) =>
-									catalog.models.find((p) => p.id === id)?.label ??
-									setup.savedLabels?.[id] ??
-									id,
-							)
-							.join(", ")}
-						. Check <a href="#models">Models</a> or explicitly clear missing
-						choices.
-						{unavailable.some((id) => id.startsWith("local-")) &&
-							" Changed or unregistered profiles cannot be replaced automatically. Select any new registration separately."}
+					<div role="alert" className="stack">
+						<p>
+							Missing selection:{" "}
+							{unavailable
+								.map(
+									(id) =>
+										catalog.models.find((p) => p.id === id)?.label ??
+										setup.savedLabels?.[id] ??
+										id,
+								)
+								.join(", ")}
+							. Check <a href="#models">Models</a> or explicitly clear missing
+							choices.
+							{unavailable.some((id) => id.startsWith("local-")) &&
+								" Changed or unregistered profiles cannot be replaced automatically. Select any new registration separately."}
+						</p>
 						<button
 							className="secondary"
 							type="button"
@@ -672,6 +676,11 @@ export function Configure({
 						</p>
 					) : null}
 				</div>
+				{modelNotice && (
+					<p role="status">
+						{modelNotice} <a href="#models">Models</a>
+					</p>
+				)}
 				{catalog.model === "fake" && (
 					<strong>Fake provider · rules only, no model inference.</strong>
 				)}
@@ -682,6 +691,7 @@ export function Configure({
 						missing ||
 						invalid ||
 						blocked ||
+						!!modelNotice ||
 						over ||
 						!!unavailable.length ||
 						!size ||

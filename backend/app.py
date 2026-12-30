@@ -55,7 +55,7 @@ def error(status, code, key=None):
         422: "Use a catalog scenario or unmodified synthetic fixture.",
         502: "Invalid model response.",
         503: "Local dependency unavailable or busy.",
-        504: "Model request timed out.",
+        504: analysis.TIMEOUT_MESSAGE,
     }
     return JSONResponse(
         {"code": code, "message": message[status], "incident_id": key},

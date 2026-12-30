@@ -70,6 +70,12 @@ def test_failure_is_safe(monkeypatch, code, status):
     assert trial["report"] is None
     if status == "invalid":
         assert trial["grade"]["verdict"] == "invalid"
+    else:
+        assert "grade" not in trial
+        rule = trial["diagnostic"]["rule"]
+        assert "model loading, prompt processing and generation" in rule
+        assert "exact phase is unknown" in rule
+        assert "No answer was graded" in rule
     assert "excluded detail" not in json.dumps(trial)
 
 

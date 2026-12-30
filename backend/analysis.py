@@ -66,10 +66,16 @@ _response = ContextVar("response", default=None)
 _rule = ContextVar("rule", default=None)
 
 
+TIMEOUT_MESSAGE = (
+    "Model request timed out. The wait includes model loading, prompt processing "
+    "and generation. The exact phase is unknown. No answer was graded."
+)
+
+
 def failure_detail(status):
     """Only the synthetic workbench persists this diagnostic, never HTTP bodies."""
     stage, code, rule = {
-        504: ("provider", "timeout", "The provider exceeded the request deadline."),
+        504: ("provider", "timeout", TIMEOUT_MESSAGE),
         503: (
             "provider",
             "unavailable",

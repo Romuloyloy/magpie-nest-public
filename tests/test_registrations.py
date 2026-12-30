@@ -176,6 +176,8 @@ def test_no_grade_on_drift(monkeypatch):
 @pytest.mark.parametrize(
     "template",
     [
+        "{% for message in messages %}{{ message['content'] }}{% endfor %}",
+        '{{ messages[0]["content"] }}',
         "{{- prompt | trim }}",
         "{{ messages[-1].content }}",
         "{%- for message in messages %}{{- 'user' + message.content + 'end' }}{% endfor %}",
@@ -194,6 +196,11 @@ def test_input_template(template):
         "{# {{ prompt }} #}constant",
         "{{/* .Prompt */}}",
         "{{ 'prompt' }}",
+        "{{ $ignored := .Prompt }}STATIC",
+        "{{ range .Messages }}{{ .Content | len }}{{ end }}",
+        "{{ len .Prompt }}",
+        "{% for message in messages %}{{ message['content'] | length }}{% endfor %}",
+        """{% for message in messages %}{{ "message['content']" }}{% endfor %}""",
         "{{ other.prompt }}",
         "{{ range .Messages }}{{ .Role }}{{ end }}",
         "{{ range .Messages }}{{ if .Content }}constant{{ end }}{{ end }}",

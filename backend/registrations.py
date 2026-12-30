@@ -130,7 +130,7 @@ def catalog(fake):
 
 
 def accepts_input(template):
-    """Screen common Go and GGUF Jinja templates without evaluating them."""
+    """Heuristic for common output expressions, not proof of template behavior."""
     if len(template) > 65536:
         return False
     template = re.sub(r"{#.*?#}|{{-?\s*/\*.*?\*/\s*-?}}", "", template, flags=re.S)
@@ -144,7 +144,12 @@ def accepts_input(template):
                 loop = False
             continue
         # Ignore literal text in concatenated output expressions.
-        expr = re.sub(r"""'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*" """.strip(), " ", body)
+        # Normalize Jinja key access only outside string literals.
+        expr = re.sub(
+            r"""'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|\[\s*(?:'content'|"content")\s*\]""",
+            lambda m: ".content" if m[0].startswith("[") else " ",
+            body,
+        )
         action = expr.strip("- \t\n")
         if re.match(r"(?:range|if|with|define|block)\b", action):
             # A range alone may print only roles. Track its message binding.
@@ -157,11 +162,17 @@ def accepts_input(template):
             if go_blocks:
                 go_blocks.pop()
             continue
-        content = re.match(r"(\$\w+)?\.Content\b", action)
+        # Go assignments do not emit text. Accept only direct Go outputs
+        # and common Jinja concatenations with an optional trim filter.
+        if re.fullmatch(r"\$?\.Prompt", action):
+            return True
+        if re.search(r":=|=|\|(?!\s*trim\b)", action):
+            continue
+        content = re.fullmatch(r"(\$\w+)?\.Content", action)
         if content and (content.group(1) or "") in go_blocks:
             return True
         if re.search(
-            r"(?<![\w.])(?:\.Prompt|prompt|messages\[-?\d+\]\.content)\b",
+            r"(?<![\w.])(?:prompt|messages\[-?\d+\]\.content)\b",
             expr,
         ):
             return True

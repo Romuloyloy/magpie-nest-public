@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import { api, type Profile } from "./api";
 import { AddModel } from "./AddModel";
 
-type Inventory = {
+export type Inventory = {
 	profiles: Profile[];
 	refresh?: boolean;
 	queue: { id: string; operation: string }[];

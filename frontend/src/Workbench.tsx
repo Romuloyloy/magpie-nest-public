@@ -1,3 +1,4 @@
+import type { Inventory } from "./Models";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, api, type Catalog, type Profile, timestamp } from "./api";
 import {
@@ -601,6 +602,55 @@ const label = (row: Entry) =>
 			: row.cases
 				? row.cases.map((c) => c.id).join(", ")
 				: suites[row.suite]);
+function useModelStatus(fake: boolean, revision: number) {
+	const [data, setData] = useState<Inventory & { revision: number }>();
+	const [failed, fail] = useState(false);
+	useEffect(() => {
+		if (fake) return;
+		let stale = false;
+		let pending = false;
+		let timer: number;
+		async function read() {
+			if (pending) return;
+			pending = true;
+			window.clearTimeout(timer);
+			try {
+				const next = await api<Inventory>("/models");
+				if (stale) return;
+				fail(false);
+				setData({ ...next, revision });
+				if (next.refresh || next.job?.active || next.queue.length)
+					timer = window.setTimeout(read, next.refresh ? 300 : 1200);
+			} catch {
+				if (!stale) {
+					fail(true);
+					timer = window.setTimeout(read, 5000);
+				}
+			} finally {
+				pending = false;
+			}
+		}
+		void read();
+		window.addEventListener("focus", read);
+		return () => {
+			stale = true;
+			window.removeEventListener("focus", read);
+			window.clearTimeout(timer);
+		};
+	}, [fake, revision]);
+	if (fake) return {};
+	if (failed) return { reason: "Model status unavailable. Retrying…" };
+	if (data?.revision !== revision || data.refresh)
+		return { reason: "Checking model availability…" };
+	return {
+		models: data.profiles,
+		reason:
+			data.job?.active || data.queue.length
+				? "Wait for model changes and queued downloads to finish before starting a run."
+				: undefined,
+	};
+}
+
 export function Workbench({
 	catalog,
 	revision,
@@ -608,6 +658,7 @@ export function Workbench({
 	catalog: Catalog;
 	revision: number;
 }) {
+	const status = useModelStatus(catalog.model === "fake", revision);
 	const { scenario, seed, id } = catalog.case_suites[0].cases[0];
 	const [setup, set] = useState<Setup>({
 		scenario,
@@ -708,7 +759,10 @@ export function Workbench({
 			<div>
 				<Configure
 					headingRef={setupHeading}
-					catalog={catalog}
+					catalog={
+						status.models ? { ...catalog, models: status.models } : catalog
+					}
+					modelNotice={status.reason}
 					setup={setup}
 					set={set}
 					start={() => post()}
