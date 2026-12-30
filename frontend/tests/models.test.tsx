@@ -103,32 +103,48 @@ it("rejoins a transfer and cancels only its operation", async () => {
 	});
 });
 
-it("withdraws confirmation when installation wins the race", async () => {
-	const fetch = vi
-		.fn()
-		.mockResolvedValueOnce({
-			ok: true,
-			json: async () => ({
-				profiles: [{ ...profile, status: "missing", experimental: true }],
-				job: {
-					id: "4b",
-					action: "download",
-					operation: "two",
-					active: true,
-					message: "Connecting",
-				},
-			}),
-		})
-		.mockImplementation(() => inventory("installed"));
-	vi.stubGlobal("fetch", fetch);
-	render(<Models />);
-	mockDialog();
-	fireEvent.click(await screen.findByText("Cancel download"));
-	expect(screen.queryByText(/experimental/i)).toBeNull();
-	await screen.findByText(/This model is installed/, {}, { timeout: 3000 });
-	expect(screen.queryByText("Confirm cancellation")).toBeNull();
-	fireEvent.click(screen.getByText("Close"));
-	expect(fetch.mock.calls.every(([, opts]) => opts.method === "GET")).toBe(
-		true,
-	);
-});
+it.each([true, false])(
+	"withdraws confirmation on status change, inventory reachable %s",
+	async (reachable) => {
+		const fetch = vi
+			.fn()
+			.mockResolvedValueOnce({
+				ok: true,
+				json: async () => ({
+					profiles: [{ ...profile, status: "missing", experimental: true }],
+					job: {
+						id: "4b",
+						action: "download",
+						operation: "two",
+						active: true,
+						message: "Connecting",
+					},
+				}),
+			})
+			.mockImplementation(() =>
+				reachable ? inventory("installed") : Promise.reject(new Error()),
+			);
+		vi.stubGlobal("fetch", fetch);
+		render(<Models />);
+		mockDialog();
+		fireEvent.click(await screen.findByText("Cancel download"));
+		expect(screen.queryByText(/experimental/i)).toBeNull();
+		screen.getByText("Confirm cancellation").focus();
+		await screen.findByText(
+			reachable ? /This model is installed/ : /Download status unavailable/,
+			{},
+			{ timeout: 3000 },
+		);
+		await waitFor(() =>
+			expect(document.activeElement).toBe(screen.getByText("Close")),
+		);
+		expect(screen.queryByText("Confirm cancellation")).toBeNull();
+		fireEvent.click(screen.getByText("Close"));
+		expect(document.activeElement).toBe(
+			screen.getByText(reachable ? "Small" : "Local model storage"),
+		);
+		expect(fetch.mock.calls.every(([, opts]) => opts.method === "GET")).toBe(
+			true,
+		);
+	},
+);

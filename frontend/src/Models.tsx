@@ -41,6 +41,8 @@ export function Models() {
 				if (data.job?.active) timer = window.setTimeout(read, 1200);
 			} catch {
 				if (!stopped) {
+					if (document.activeElement?.closest(".model-list"))
+						heading.current?.focus();
 					setInventory(undefined);
 					setPending(false);
 					setError(
@@ -92,13 +94,20 @@ export function Models() {
 		(progress?.operation !== stopping ||
 			progress.canceling ||
 			progress.finalizing);
+	const dismiss = useRef<HTMLButtonElement>(null);
+	const heading = useRef<HTMLHeadingElement>(null);
+	useEffect(() => {
+		if (stale && dialog.current?.open) dismiss.current?.focus();
+	}, [stale]);
 	const installed = inventory?.profiles.some(
 		(p) => p.id === chosen?.profile.id && p.status === "installed",
 	);
 	return (
 		<section className="stack model-manager">
 			<div className="panel stack">
-				<h2>Local model storage</h2>
+				<h2 ref={heading} tabIndex={-1}>
+					Local model storage
+				</h2>
 				<p>
 					Downloads are optional. Start with Qwen3 4B for lower memory use.
 					Allow extra disk space and memory beyond the estimated download.
@@ -211,7 +220,10 @@ export function Models() {
 			<dialog
 				onClose={() => {
 					if (stale)
-						document.getElementById("profile-" + chosen?.profile.id)?.focus();
+						(
+							document.getElementById("profile-" + chosen?.profile.id) ??
+							heading.current
+						)?.focus();
 					choose(undefined);
 				}}
 				ref={dialog}
@@ -232,7 +244,9 @@ export function Models() {
 						</h2>
 						<p id="remove-copy" aria-live="polite">
 							{stale ? (
-								installed ? (
+								!inventory ? (
+									"Download status unavailable. No cancellation was sent. Close and refresh to check the transfer."
+								) : installed ? (
 									"This model is installed. No cancellation was sent."
 								) : (
 									"This transfer can no longer be canceled. Check its latest status in Models."
@@ -250,6 +264,7 @@ export function Models() {
 						<button
 							type="button"
 							className="secondary"
+							ref={dismiss}
 							onClick={() => dialog.current?.close()}
 						>
 							{stale ? "Close" : stopping ? "Keep downloading" : "Keep model"}
@@ -260,6 +275,9 @@ export function Models() {
 								className="primary"
 								onClick={() => {
 									dialog.current?.close();
+									document
+										.getElementById("profile-" + chosen.profile.id)
+										?.focus();
 									void change(chosen.profile, chosen.operation);
 								}}
 							>
