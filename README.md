@@ -133,6 +133,18 @@ To change the original incident model, set `MODEL_TAG` in `.env` and repeat star
 
 Stop with `docker compose stop`. Resume with `the same startup command`. Reports and model files persist. Never share the weights volume with another running Ollama process.
 
+### Register another installed model
+
+In **Models → Add model**, select a trusted local tag on this project's Ollama server, check its digest and choose **Register model**. Registration never downloads weights. The picker excludes curated and already registered tags and conflicting digests. It lists up to 32 candidates with simple local `name:tag` names. Registration checks local completion and template metadata. Check the license and hardware needs yourself. Structured output and inference are untested. The local-v1 policy requests thinking off.
+
+Optional example for a new download, only while the app and queue are idle. Use the same Compose project and file options as startup. This uses the internet and Docker disk space.
+
+```sh
+docker compose exec ollama ollama pull llama3.2:1b
+```
+
+Reopen the picker after installation. Up to eight registrations persist alongside the curated profiles. Never externally change tags or weights during use. A missing or changed digest blocks that registration. Restore the original tag and digest or **Unregister** and register again. Unregister leaves Ollama weights and historical runs intact. A new profile gets a fresh identity and must be selected explicitly when copying old setups. Registration is unavailable in fake mode.
+
 ## Developer checks
 
 [Direct one AI-assisted change](docs/WORKFLOW.md) with a short brief and review the evidence.

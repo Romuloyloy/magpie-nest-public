@@ -23,6 +23,99 @@ function mockDialog() {
 	};
 }
 const profile = { id: "4b", label: "Small", tag: "example", digest: "abc" };
+const local = {
+	id: "local-test",
+	tag: "demo:1b",
+	label: "demo:1b",
+	digest: "abc123",
+	registered: true,
+	status: "installed",
+};
+const choices = {
+	candidates: [{ candidate: "opaque", tag: local.tag, digest: local.digest }],
+	limited: false,
+};
+it("only looks up tags on demand and registers the explicit choice", async () => {
+	const fetch = vi
+		.fn()
+		.mockImplementationOnce(() => inventory("installed"))
+		.mockResolvedValueOnce(Response.json(choices))
+		.mockResolvedValueOnce(Response.json(local))
+		.mockResolvedValueOnce(Response.json({ profiles: [local] }));
+	vi.stubGlobal("fetch", fetch);
+	render(<Models />);
+	const add = await screen.findByText("Add model");
+	expect(fetch).toHaveBeenCalledTimes(1);
+	fireEvent.click(add);
+	const picker = await screen.findByRole("combobox");
+	expect(fetch.mock.calls[1][0]).toBe("/api/v1/models/candidates");
+	const submit = screen.getByRole<HTMLButtonElement>("button", {
+		name: "Register model",
+	});
+	expect(submit.disabled).toBe(true);
+	fireEvent.change(picker, { target: { value: "opaque" } });
+	screen.getByText(local.digest);
+	fireEvent.click(submit);
+	await screen.findByText(/registered\. Check availability/);
+	expect(document.activeElement).toBe(add);
+	expect(fetch.mock.calls[2]).toMatchObject([
+		"/api/v1/models/register",
+		{ method: "POST", body: JSON.stringify({ candidate: "opaque" }) },
+	]);
+});
+it("shows an empty picker, then a conflict on stale selection", async () => {
+	const fetch = vi
+		.fn()
+		.mockImplementationOnce(() => inventory("installed"))
+		.mockResolvedValueOnce(Response.json({ candidates: [], limited: true }))
+		.mockResolvedValueOnce(Response.json(choices))
+		.mockResolvedValueOnce(
+			Response.json({ detail: "Tag changed" }, { status: 409 }),
+		)
+		.mockImplementation(() => inventory("installed"));
+	vi.stubGlobal("fetch", fetch);
+	render(<Models />);
+	const add = await screen.findByText("Add model");
+	fireEvent.click(add);
+	await screen.findByText(/No additional local/);
+	screen.getByText(/Only part of/);
+	fireEvent.click(add);
+	fireEvent.click(add);
+	fireEvent.change(await screen.findByRole("combobox"), {
+		target: { value: "opaque" },
+	});
+	fireEvent.click(screen.getByText("Register model"));
+	await screen.findByText(/Tag changed/);
+	expect(fetch).toHaveBeenCalledTimes(5);
+});
+it.each(["installed", "missing", "changed"])(
+	"unregisters %s by id without weight controls",
+	async (status) => {
+		const fetch = vi
+			.fn()
+			.mockResolvedValueOnce(
+				Response.json({ profiles: [{ ...local, status }] }),
+			)
+			.mockResolvedValueOnce(Response.json({ deleted: true }))
+			.mockImplementation(() => inventory("installed"));
+		vi.stubGlobal("fetch", fetch);
+		render(<Models />);
+		mockDialog();
+		const unregister = await screen.findByText("Unregister");
+		expect(screen.queryByText(/^(Remove|Download)$/)).toBeNull();
+		fireEvent.click(unregister);
+		screen.getByText(/weights stay installed/);
+		fireEvent.click(screen.getByText("Keep model"));
+		expect(fetch).toHaveBeenCalledTimes(1);
+		fireEvent.click(unregister);
+		fireEvent.click(screen.getByText("Confirm unregister"));
+		await screen.findByText("Small");
+		expect(fetch.mock.calls[1]).toMatchObject([
+			"/api/v1/models/registrations/local-test",
+			{ method: "DELETE", body: "{}" },
+		]);
+	},
+);
 function inventory(status: string) {
 	return Promise.resolve({
 		ok: true,

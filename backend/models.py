@@ -1,6 +1,7 @@
 """One in-process FIFO worker, serialized with both inference entry points."""
 
 import json
+from contextlib import contextmanager
 import os
 from socket import SHUT_RDWR
 from threading import Lock, Thread
@@ -9,9 +10,10 @@ from time import monotonic
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
-from . import registry
+from . import registry, registrations
+from .schemas import Strict
 from .workbench import gate
 
 router = APIRouter()
@@ -91,7 +93,7 @@ def status():
     fake = os.getenv("MODEL_PROVIDER") == "fake"
     with control:
         before = outcomes
-    rows = registry.catalog(fake)
+    rows = registrations.catalog(fake)
     with control:
         return {
             "profiles": rows,
@@ -288,3 +290,43 @@ def change_model(change: Change):
             queue.clear()
             gate.release()
         raise HTTPException(503, "Unable to start. Retry manually.") from None
+
+
+class Register(Strict):
+    candidate: str = Field(pattern="^[a-f0-9]{64}$")
+
+
+def require_local():
+    if os.getenv("MODEL_PROVIDER", "ollama") != "ollama":
+        raise HTTPException(409, "Local registration requires Ollama.")
+
+
+@contextmanager
+def registration_change():
+    require_local()
+    if not gate.acquire(False):
+        raise HTTPException(
+            409, "A benchmark or model operation is active. Retry when idle."
+        )
+    try:
+        yield
+    finally:
+        gate.release()
+
+
+@router.get("/models/candidates")
+def candidates():
+    require_local()
+    return registrations.candidates(registrations.saved())
+
+
+@router.post("/models/register")
+def register(body: Register):
+    with registration_change():
+        return registrations.register(body.candidate)
+
+
+@router.delete("/models/registrations/{key}")
+def unregister(key: str, body: Strict):
+    with registration_change():
+        return registrations.unregister(key)

@@ -158,7 +158,9 @@ export function Configure({
 		(id) => !usable(catalog.models.find((p) => p.id === id)),
 	);
 	function toggle<T>(options: T[], selected: T[], item: T) {
-		return options.filter((k) => selected.includes(k) !== (k === item));
+		return [...new Set([...options, ...selected])].filter(
+			(k) => selected.includes(k) !== (k === item),
+		);
 	}
 	return (
 		<section className="panel setup">
@@ -514,7 +516,9 @@ export function Configure({
 							<strong>
 								{catalog.models.some((p) => p.status === "unknown")
 									? "No models could be verified. Check Ollama."
-									: "You have no downloaded models yet."}
+									: catalog.models.some((p) => p.registered)
+										? "No usable models. Check your local registrations."
+										: "You have no downloaded models yet."}
 							</strong>
 							<a href="#models">Go to Models to get started</a>
 						</div>
@@ -542,7 +546,8 @@ export function Configure({
 								{p.label}
 								<small id={`status-${p.id}`}>
 									{p.status}
-									{p.download && ` / ~${p.download}`}
+									{p.registered && " / registered locally"}
+									{!p.registered && p.download && ` / ~${p.download}`}
 									{p.think === "low" && " / low reasoning"}
 									{p.placement && <span> {p.placement}</span>}
 								</small>
@@ -577,7 +582,7 @@ export function Configure({
 										: p.runtime}
 								</p>
 								<small>
-									{p.license} / {p.source}
+									{p.license} / {p.registered ? p.policy : p.source}
 								</small>
 								{p.digest && <small>Installed digest: {p.digest}</small>}
 							</div>
@@ -632,10 +637,17 @@ export function Configure({
 					<div role="alert">
 						Missing selection:{" "}
 						{unavailable
-							.map((id) => catalog.models.find((p) => p.id === id)?.label ?? id)
+							.map(
+								(id) =>
+									catalog.models.find((p) => p.id === id)?.label ??
+									setup.savedLabels?.[id] ??
+									id,
+							)
 							.join(", ")}
-						. Install it in <a href="#models">Models</a> or explicitly clear
-						missing choices.
+						. Check <a href="#models">Models</a> or explicitly clear missing
+						choices.
+						{unavailable.some((id) => id.startsWith("local-")) &&
+							" Changed or unregistered profiles cannot be replaced automatically. Select any new registration separately."}
 						<button
 							className="secondary"
 							type="button"

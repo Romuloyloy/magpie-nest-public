@@ -69,9 +69,7 @@ def coverage(expected: dict, result: dict, rag: bool, chunks: list) -> dict:
 def grade(expected: dict, report: dict | None, arm: str) -> dict:
     """Compare validated analysis fields only. Control lacks runbook validation."""
     context = []
-    if arm not in registry.ARMS:
-        raise ValueError("Unknown arm")
-    if not registry.ARMS[arm][1]:
+    if not registry.arm_info(arm)[1]:
         context.append("Observations-only control. No operational report.")
     if not report:
         return {

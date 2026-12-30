@@ -40,7 +40,7 @@ def connect():
 
 def setup(chunks):
     with connect() as db:
-        for migration in ("001.sql", "002.sql", "003.sql"):
+        for migration in ("001.sql", "002.sql", "003.sql", "004.sql"):
             db.execute(Path(__file__).with_name(migration).read_text())
         db.execute("LOCK TABLE library IN EXCLUSIVE MODE")
         db.execute("DELETE FROM library")

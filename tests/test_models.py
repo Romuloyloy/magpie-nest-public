@@ -18,6 +18,7 @@ remove = {"id": "4b", "action": "remove", "confirm_digest": digest}
 @pytest.fixture
 def runtime(monkeypatch):
     monkeypatch.setenv("MODEL_PROVIDER", "ollama")
+    monkeypatch.setattr(models.registrations, "saved", lambda: [])
     monkeypatch.setattr(models, "job", None)
     monkeypatch.setattr(models, "queue", [])
     monkeypatch.setattr(models, "outcomes", {})

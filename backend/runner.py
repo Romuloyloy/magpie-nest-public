@@ -2,7 +2,7 @@
 
 from time import perf_counter_ns
 
-from backend import analysis, registry
+from backend import analysis, registry, registrations
 
 TAGS = {key: registry.MODELS[model]["tag"] for key, (model, _) in registry.ARMS.items()}
 
@@ -13,11 +13,18 @@ def execute(
     arm: str,
     fake: bool,
     prompt_version: str = analysis.PROMPT_VERSION,
+    profile=None,
 ) -> dict:
     """Time analysis only. A provider failure is never a successful abstention."""
-    if arm not in TAGS:
+    key, rag = registry.arm_info(arm)
+    if profile:
+        if fake or profile["id"] != key or key in registry.MODELS:
+            raise ValueError("Unsupported trial arm")
+        model = profile["tag"]
+    elif arm in TAGS:
+        model = "fake" if fake else TAGS[arm]
+    else:
         raise ValueError("Unsupported trial arm")
-    model = "fake" if fake else TAGS[arm]
     start = perf_counter_ns()
     return timed(
         model,
@@ -26,13 +33,22 @@ def execute(
             incident,
             chunks,
             model,
-            rag=registry.ARMS[arm][1],
+            rag=rag,
             prompt_version=prompt_version,
         ),
+        profile,
     )
 
 
-def timed(model, start, generate):
+class IdentityError(Exception):
+    """Discard a trial if a local model cannot be verified on either side of generation."""
+
+
+def timed(model, start, generate, profile=None):
+    if profile:
+        if not registrations.verify(profile):
+            raise IdentityError
+        start = perf_counter_ns()
     failure = {}
     try:
         report = generate()
@@ -48,11 +64,14 @@ def timed(model, start, generate):
                 else "Local model or configuration unavailable. Check the installed tag."
             )
             failure["grade"] = {"verdict": "invalid", "reason": reason}
+    elapsed = (perf_counter_ns() - start) // 1_000_000
+    if profile and not registrations.matches(profile):
+        raise IdentityError
     return {
         **failure,
         "trace": analysis.trial_trace(),
         "status": status,
         "model": model,
-        "elapsed_ms": (perf_counter_ns() - start) // 1_000_000,
+        "elapsed_ms": elapsed,
         "report": report,
     }

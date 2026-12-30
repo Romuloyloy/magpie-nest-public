@@ -161,8 +161,8 @@ REFERENCE = {
 }
 
 
-def arm(model_id: str, rag: bool) -> str:
-    if model_id not in MODELS or not isinstance(rag, bool):
+def arm(model_id: str, rag: bool, profiles=MODELS) -> str:
+    if model_id not in profiles or not isinstance(rag, bool):
         raise ValueError("Unsupported trial configuration")
     if rag:
         return model_id
@@ -170,6 +170,17 @@ def arm(model_id: str, rag: bool) -> str:
 
 
 ARMS = {arm(key, rag): (key, rag) for key in MODELS for rag in (True, False)}
+
+
+def arm_info(arm):
+    # Decode a frozen arm for retrieval and grading. This does not authorize inference.
+    if arm in ARMS:
+        return ARMS[arm]
+    if re.fullmatch(r"local-[0-9a-f]{32}(?:-plain)?", arm):
+        return arm.removesuffix("-plain"), not arm.endswith("-plain")
+    raise ValueError("Unknown arm")
+
+
 _MAX_BYTES = 256 * 1024
 
 
@@ -180,26 +191,54 @@ def connection(timeout):
     return closing(HTTPConnection(url.hostname, url.port or 11434, timeout=timeout))
 
 
-def _inventory():
+def local_request(tag=None):
     try:
         with connection(2) as conn:
-            conn.request("GET", "/api/tags")
+            if tag is None:
+                conn.request("GET", "/api/tags")
+                limit = _MAX_BYTES
+            else:
+                conn.request(
+                    "POST",
+                    "/api/show",
+                    json.dumps({"model": tag}),
+                    {"Content-Type": "application/json"},
+                )
+                limit = 2 * 1024 * 1024
             response = conn.getresponse()
             if response.status != 200:
                 return None
-            body = response.read(_MAX_BYTES + 1)
-            if len(body) > _MAX_BYTES:
+            body = response.read(limit + 1)
+            if len(body) > limit:
                 return None
-            payload = json.loads(body)
+            return json.loads(body)
     except (HTTPException, OSError, ValueError, RecursionError):
         return None
+
+
+def local_rows():
+    payload = local_request()
     if not isinstance(payload, dict) or not isinstance(payload.get("models"), list):
+        return None
+    rows = payload["models"]
+    if any(
+        not isinstance(row, dict) or not isinstance(row.get("name"), str)
+        for row in rows
+    ):
+        return None
+    return rows
+
+
+def _inventory():
+    return curated_inventory(local_rows())
+
+
+def curated_inventory(rows):
+    if rows is None:
         return None
     allowed = {p["tag"].casefold(): p["tag"] for p in MODELS.values()}
     found = {}
-    for row in payload["models"]:
-        if not isinstance(row, dict) or not isinstance(row.get("name"), str):
-            return None
+    for row in rows:
         tag = allowed.get(row["name"].casefold())
         if not tag:
             continue
@@ -220,6 +259,10 @@ def _inventory():
 
 def catalog(fake: bool) -> list[dict]:
     inventory = None if fake else _inventory()
+    return curated_profiles(fake, inventory)
+
+
+def curated_profiles(fake, inventory):
     result = []
     for profile in MODELS.values():
         tag = profile["tag"]

@@ -10,7 +10,17 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException
 from psycopg.types.json import Jsonb
 from pydantic import Field, StrictBool
 
-from . import categories, data, registry, runner, scoring, storage, tasks
+from . import (
+    registrations,
+    analysis,
+    categories,
+    data,
+    registry,
+    runner,
+    scoring,
+    storage,
+    tasks,
+)
 from .schemas import Generate, Strict
 
 router = APIRouter()
@@ -103,12 +113,12 @@ class Plan(Generate):
     models: list[str] | None = Field(default=None, min_length=1, max_length=MAX_TRIALS)
     retrieval: list[StrictBool] | None = Field(default=None, min_length=1, max_length=2)
 
-    def configurations(self):
+    def configurations(self, available):
         if self.imported or self.suite_id in tasks.SUITES:
             require(self.arms is None and self.retrieval is None and self.models)
             require(
                 len(set(self.models)) == len(self.models)
-                and all(m in registry.MODELS for m in self.models)
+                and all(m in available for m in self.models)
             )
             return [m + "-direct" for m in self.models]
         if self.arms is not None:
@@ -121,10 +131,14 @@ class Plan(Generate):
         require(self.models and self.retrieval)
         require(
             len(set(self.models)) == len(self.models)
-            and all(m in registry.MODELS for m in self.models)
+            and all(m in available for m in self.models)
         )
         require(len(set(self.retrieval)) == len(self.retrieval))
-        return [registry.arm(m, rag) for m in self.models for rag in self.retrieval]
+        return [
+            registry.arm(m, rag, available)
+            for m in self.models
+            for rag in self.retrieval
+        ]
 
 
 class Rename(Strict):
@@ -253,18 +267,26 @@ def process(key, fake):
             direct = tasks.SUITES.get(run.get("suite_id"))
             if "imported_category" in run:
                 direct = categories.ExactText(run["imported_category"]["instruction"])
+            profile = next(
+                (
+                    p
+                    for p in run["profiles"]
+                    if p.get("registered") and p["tag"] == trial["model"]
+                ),
+                None,
+            )
             if direct:
-                result = tasks.execute(direct, trial)
+                result = tasks.execute(direct, trial, profile)
             else:
                 incident, arm = trial["incident"], trial["arm"]
-                _, rag = registry.ARMS[arm]
+                _, rag = registry.arm_info(arm)
                 if rag and incident["id"] not in cache:
                     cache[incident["id"]] = storage.retrieve(
                         incident, limit=run["retrieval_top_k"]
                     )
                 chunks = cache[incident["id"]] if rag else []
                 result = runner.execute(
-                    incident, chunks, arm, fake, trial["prompt_version"]
+                    incident, chunks, arm, fake, trial["prompt_version"], profile
                 )
                 result["coverage"] = scoring.coverage(
                     trial["expected"], result, rag, chunks
@@ -281,6 +303,17 @@ def process(key, fake):
                 if index + 1 == len(run["trials"]):
                     return finish(db, run, "completed")
                 save(db, run)
+    except runner.IdentityError:
+        with storage.connect() as db:
+            run = read(db, key)
+            run["trials"][index].update(
+                status="invalid",
+                grade={
+                    "verdict": "invalid",
+                    "reason": "Local model identity or compatibility could not be verified. No answer accepted. Refresh Models.",
+                },
+            )
+            finish(db, run, "failed")
     except Exception:
         # Never persist provider or database exception text.
         with storage.connect() as db:
@@ -334,10 +367,18 @@ def delete_category(key: str, body: Strict):
 
 @router.post("/runs", status_code=202)
 def start(plan: Plan, background: BackgroundTasks):
-    arms = plan.configurations()
     fake = os.getenv("MODEL_PROVIDER") == "fake"
     require(gate.acquire(False), 503)
     try:
+        available = {m["id"]: m for m in registrations.catalog(fake)}
+        if any(
+            registrations.LOCAL_ID.fullmatch(m) and m not in available
+            for m in plan.models or []
+        ):
+            raise HTTPException(
+                409, "A local profile is no longer registered. Choose another model."
+            )
+        arms = plan.configurations(available)
         # Resolve imports under the same gate as deletion, before freezing the run.
         imported = categories.get(plan.suite_id) if plan.imported else None
         direct = categories.ExactText if imported else tasks.SUITES.get(plan.suite_id)
@@ -354,23 +395,25 @@ def start(plan: Plan, background: BackgroundTasks):
             gold = {
                 case["id"]: {"answer": case["expected"]} for case in imported["cases"]
             }
-        available = {m["id"]: m for m in registry.catalog(fake)}
-        selected = (
-            plan.models
-            if direct
-            else list(dict.fromkeys(registry.ARMS[a][0] for a in arms))
-        )
+        selected = plan.models or list(dict.fromkeys(registry.ARMS[a][0] for a in arms))
         profiles = [available[key] for key in selected]
         if not fake and any(m["status"] != "installed" for m in profiles):
             raise HTTPException(
                 409,
                 "A selected model is missing or could not be verified locally. Refresh the catalog.",
             )
-        retrieval = not direct and any(registry.ARMS[a][1] for a in arms)
+        retrieval = not direct and any(registry.arm_info(a)[1] for a in arms)
         try:
+            for p in profiles:
+                if p.get("registered"):
+                    p["options"] = analysis.payload(
+                        p["tag"], int(os.getenv("MODEL_CONTEXT", "4096")), "", {}
+                    )["options"]
             limit = storage.top_k() if retrieval else None
         except ValueError:
-            raise HTTPException(503, "Invalid retrieval configuration.") from None
+            raise HTTPException(
+                503, "Invalid context or retrieval configuration."
+            ) from None
         trials = [
             dict(
                 arm=arm,
@@ -387,9 +430,9 @@ def start(plan: Plan, background: BackgroundTasks):
                 model="fake"
                 if fake
                 else (
-                    registry.MODELS[arm.removesuffix("-direct")]["tag"]
+                    available[arm.removesuffix("-direct")]["tag"]
                     if direct
-                    else runner.TAGS[arm]
+                    else available[registry.arm_info(arm)[0]]["tag"]
                 ),
                 elapsed_ms=None,
                 report=None,

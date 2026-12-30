@@ -15,7 +15,7 @@ def run_matrix(monkeypatch):
     monkeypatch.delenv("OLLAMA_URL", raising=False)
     monkeypatch.setattr(storage, "connect", MagicMock())
     profiles = [dict(m, status="installed") for m in registry.MODELS.values()]
-    monkeypatch.setattr(registry, "catalog", lambda fake: profiles)
+    monkeypatch.setattr(workbench.registrations, "catalog", lambda fake: profiles)
     conn = Mock()
     monkeypatch.setattr(analysis, "HTTPConnection", Mock(return_value=conn))
 

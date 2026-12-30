@@ -9,6 +9,7 @@ type Reference = Partial<Preview> & {
 	input?: string;
 };
 const availability = {
+	changed: "Digest changed",
 	installed: "Installed locally",
 	missing: "Not installed",
 	unknown: "Availability unknown",
@@ -39,7 +40,7 @@ function Models({ models }: { models: Catalog["models"] }) {
 							<dd>{m.size}</dd>
 							<dt>Quantization</dt>
 							<dd>{m.quantization}</dd>
-							{m.download && (
+							{!m.registered && m.download && (
 								<>
 									<dt>Download</dt>
 									<dd>About {m.download}</dd>
@@ -54,7 +55,7 @@ function Models({ models }: { models: Catalog["models"] }) {
 							<dt>License</dt>
 							<dd>{m.license}</dd>
 							<dt>Source</dt>
-							<dd>{m.source}</dd>
+							<dd>{m.registered ? "Local registration" : m.source}</dd>
 						</dl>
 						{m.placement && <p>{m.placement}</p>}
 						<p>

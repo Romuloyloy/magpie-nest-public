@@ -29,11 +29,20 @@ export function copySetup(run: Entry, currentVersion?: string): Setup {
 		seed,
 		prompt_version: currentVersion ?? run.prompt_version ?? "triage-v2",
 		models,
+		savedLabels: Object.fromEntries(
+			(run.profiles ?? []).map((p) => [p.id, p.label]),
+		),
 		retrieval,
 		legacy: arms.length === models.length * retrieval.length ? undefined : arms,
 	};
 }
-export function request({ models, retrieval, legacy, ...rest }: Setup) {
+export function request({
+	models,
+	retrieval,
+	legacy,
+	savedLabels: _labels,
+	...rest
+}: Setup) {
 	if (rest.custom_input) rest.custom_input = trimCustom(rest.custom_input);
 	if (rest.suite_id && rest.suite_id !== "it-triage")
 		return { ...rest, models };
@@ -86,6 +95,7 @@ export type Setup = {
 	scenario: string;
 	seed: number;
 	models: string[];
+	savedLabels?: Record<string, string>;
 	retrieval: boolean[];
 	legacy?: Arm[];
 };

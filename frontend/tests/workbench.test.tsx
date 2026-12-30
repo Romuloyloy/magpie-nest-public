@@ -394,6 +394,24 @@ it("blocks over-limit runs and empty settings", async () => {
 	fireEvent.click(screen.getByLabelText("Local 4b"));
 	await waitFor(() => expect(start.disabled).toBe(false));
 });
+it("retains an unregistered model by saved name until explicitly cleared", async () => {
+	const saved = {
+		...run,
+		arms: ["local-old"],
+		profiles: [{ id: "local-old", label: "demo:1b" }],
+	};
+	mount(false, undefined, saved);
+	await screen.findByText(/Pool exhausted/);
+	click(/Copy setup/);
+	fireEvent.click(screen.getByLabelText("Local 4b"));
+	screen.getByText(/Missing selection: demo:1b/);
+	expect(
+		screen.getByRole<HTMLButtonElement>("button", { name: "Start run" })
+			.disabled,
+	).toBe(true);
+	click(/Clear unavailable/);
+	expect(screen.queryByText(/Missing selection/)).toBeNull();
+});
 it("preserves sparse legacy pairs without silently adding trials", async () => {
 	const fetch = mount(false, undefined, { ...run, arms: ["control", "8b"] });
 	await screen.findByText(/Pool exhausted/);

@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import { api, type Profile } from "./api";
+import { AddModel } from "./AddModel";
 
 type Inventory = {
 	profiles: Profile[];
@@ -66,6 +67,20 @@ export function Models() {
 		};
 	}, [version]);
 
+	async function register(candidate: string) {
+		if (changing.current)
+			throw new Error("Another model change is in progress.");
+		changing.current = true;
+		setPending(true);
+		setError("");
+		try {
+			return await api<Profile>("/models/register", "POST", { candidate });
+		} finally {
+			changing.current = false;
+			reload((v) => v + 1);
+		}
+	}
+
 	async function change(p: Profile, stop?: string, waiting = false) {
 		if (changing.current) return;
 		changing.current = true;
@@ -74,6 +89,15 @@ export function Models() {
 		setPending(true);
 		setError("");
 		try {
+			if (p.registered) {
+				heading.current?.focus();
+				await api(
+					"/models/registrations/" + encodeURIComponent(p.id),
+					"DELETE",
+					{},
+				);
+				return;
+			}
 			await api(
 				waiting ? "/models/queue" : "/models",
 				stop ? "DELETE" : "POST",
@@ -141,7 +165,8 @@ export function Models() {
 				{inventory?.profiles.some((p) => p.status === "unknown") && (
 					<strong>
 						Some models could not be verified. Check the Ollama service and
-						refresh.
+						refresh. For registered models, check whether multiple tags point
+						to the same digest.
 					</strong>
 				)}
 				<div role="status">
@@ -169,9 +194,54 @@ export function Models() {
 					)}
 				</div>
 				{error && <p role="alert">{error}</p>}
+				{inventory?.profiles.some(
+					(p) =>
+						p.status === "installed" ||
+						p.status === "missing" ||
+						p.status === "changed",
+				) && (
+					<AddModel
+						blocked={pending || !!job?.active || queue.length > 0}
+						register={register}
+						registeredIds={inventory.profiles
+							.filter((p) => p.registered)
+							.map((p) => p.id)}
+					/>
+				)}
 			</div>
 			<div className="model-list">
 				{inventory?.profiles.map((p) => {
+					if (p.registered)
+						return (
+							<article key={p.id} className="panel stack">
+								<span className="eyebrow">Registered / {p.status}</span>
+								<h3 id={"profile-" + p.id} tabIndex={-1}>
+									{p.label}
+								</h3>
+								<p>
+									Hardware fit and structured responses unverified. Check the
+									model license before use.
+								</p>
+								{(p.status === "changed" || p.status === "missing") && (
+									<strong>
+										Original digest unavailable. Restore the exact tag and
+										digest or unregister and add a new profile.
+									</strong>
+								)}
+								<small>
+									Pinned digest: <code>{p.digest}</code>
+								</small>
+								<button
+									type="button"
+									className="secondary"
+									disabled={pending || job?.active || queue.length > 0}
+									aria-label={"Unregister " + p.label}
+									onClick={() => choose({ profile: p })}
+								>
+									Unregister
+								</button>
+							</article>
+						);
 					const installed = p.status === "installed";
 					const position = queue.findIndex((entry) => entry.id === p.id);
 					const waiting = queue[position];
@@ -295,12 +365,16 @@ export function Models() {
 								? "Download update for"
 								: stopping
 									? "Cancel download for"
-									: "Remove"}{" "}
+									: chosen.profile.registered
+										? "Unregister"
+										: "Remove"}{" "}
 							{chosen.profile.label}
 							{stale ? "" : "?"}
 						</h2>
 						<p id="remove-copy" aria-live="polite">
-							{stale ? (
+							{chosen.profile.registered ? (
+								"This removes the profile from Workbench. The weights stay installed in Ollama. Saved runs stay readable. Registering again creates a new profile."
+							) : stale ? (
 								!inventory ? (
 									"Download status unavailable. No cancellation was sent. Close and refresh to check the transfer."
 								) : installed ? (
@@ -336,7 +410,11 @@ export function Models() {
 									void change(chosen.profile, chosen.operation);
 								}}
 							>
-								{stopping ? "Confirm cancellation" : "Confirm removal"}
+								{stopping
+									? "Confirm cancellation"
+									: chosen.profile.registered
+										? "Confirm unregister"
+										: "Confirm removal"}
 							</button>
 						)}
 					</div>

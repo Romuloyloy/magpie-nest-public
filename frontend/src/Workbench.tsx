@@ -897,6 +897,9 @@ export function Workbench({
 											</>
 										)}
 										Digest at setup: {p.digest ?? "unavailable"}
+										{p.registered && (
+											<small>Registration policy: {p.policy}</small>
+										)}
 									</p>
 								))}
 							</details>

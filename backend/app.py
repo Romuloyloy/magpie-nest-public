@@ -1,7 +1,7 @@
 """Local-only HTTP workflow. Local records and curated model management."""
 
 import os
-from . import tasks, models, categories
+from . import tasks, models, categories, registrations
 from .workbench import gate, router, recover, MAX_TRIALS, DEFAULT_MODEL
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -65,6 +65,15 @@ def error(status, code, key=None):
 
 @app.exception_handler(RequestValidationError)
 async def invalid(request, exc):
+    if request.url.path.startswith(
+        (API + "/models/register", API + "/models/registrations/")
+    ):
+        return JSONResponse(
+            {
+                "detail": "Invalid local profile request. Refresh Models and select again."
+            },
+            status_code=422,
+        )
     return error(422, "invalid_input")
 
 
@@ -94,7 +103,9 @@ async def local_only(request, call_next):
         ):
             return error(422, "invalid_input")
         if (
-            request.url.path.endswith(("/incidents", "/runs", "/models"))
+            request.url.path.endswith(
+                ("/incidents", "/runs", "/models", "/models/register")
+            )
             or request.method == "DELETE"
         ) and request.headers.get("content-type", "").split(";")[
             0
@@ -116,7 +127,7 @@ def catalog():
     return {
         "scenarios": data.SCENARIOS,
         "model": model() or "Unconfigured",
-        "models": registry.catalog(os.getenv("MODEL_PROVIDER") == "fake"),
+        "models": registrations.catalog(os.getenv("MODEL_PROVIDER") == "fake"),
         "default_model": DEFAULT_MODEL,
         "max_trials": MAX_TRIALS,
         "templates": data.templates(),

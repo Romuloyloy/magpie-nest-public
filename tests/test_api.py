@@ -757,3 +757,112 @@ def test_category_upload_transport(client):
             ).status_code
             == 422
         )
+
+
+def test_registration_lifecycle(client, monkeypatch):
+    from backend import categories, registry, workbench
+
+    monkeypatch.setenv("MODEL_PROVIDER", "ollama")
+    tag = "sample:1b"
+    row = dict(name=tag, model=tag, digest="b" * 64)
+    rows = [row]
+    info = dict(
+        capabilities=["completion"],
+        template="{{ .Prompt }}",
+        details={"family": "llama"},
+        model_info={"general.architecture": "llama"},
+    )
+
+    def local(name=None):
+        if name is None:
+            return {"models": rows}
+        assert name == tag
+        return info
+
+    monkeypatch.setattr(registry, "local_request", local)
+
+    def remove(key):
+        return client.request("DELETE", "models/registrations/" + key, json={})
+
+    def run(plan):
+        result = client.post("runs", json=plan)
+        assert result.status_code == 202, result.text
+        return client.get("runs/" + result.json()["id"]).json()
+
+    (candidate,) = client.get("models/candidates").json()["candidates"]
+    payload = {"candidate": candidate["candidate"]}
+    profile = client.post("models/register", json=payload).json()
+    key = profile["id"]
+    assert key.startswith("local-") and profile["digest"] == row["digest"]
+    assert profile == client.get("catalog").json()["models"][-1]
+    assert profile == client.get("models").json()["profiles"][-1]
+    assert client.post("models/register", json=payload).status_code == 409
+    assert client.get("models/candidates").json()["candidates"] == []
+    assert remove("4b").status_code == 404
+    with workbench.gate:
+        assert remove(key).status_code == 409
+        assert client.post("models/register", json=payload).status_code == 409
+
+    monkeypatch.setattr(analysis, "_ollama", analysis._fake)
+    plan = dict(MATRIX, models=[key])
+    result = run(plan)
+    assert result["arms"] == [key, key + "-plain"]
+    assert all(
+        t["status"] == "done" and t["model"] == tag and t["grade"]
+        for t in result["trials"]
+    )
+    assert result["profiles"][0]["policy"] == "local-v1"
+
+    doc = dict(
+        version=categories.VERSION,
+        name="Letter quiz",
+        instruction="Capitalize the letter.",
+        cases=[dict(id="letter", title="One letter", input="z", expected="Z")],
+    )
+    category = client.post("categories", json=doc).json()["id"]
+    direct = dict(
+        suite="custom",
+        scenario=category,
+        suite_id=category,
+        prompt_version=categories.VERSION,
+        seed=0,
+        cases=[dict(id="letter", seed=0)],
+        models=[key],
+    )
+    sent = []
+
+    def generate(request):
+        sent.append(request.payload())
+        return {"answer": "Z"}
+
+    monkeypatch.setattr(analysis, "_ollama", generate)
+    frozen = run(direct)
+    assert frozen["trials"][0]["grade"]["verdict"] == "pass"
+    assert sent[0]["options"] == frozen["profiles"][0]["options"]
+    assert sent[0]["model"] == tag and sent[0]["think"] is False
+    assert "Z" not in sent[0]["prompt"]
+
+    def replace(request):
+        row["digest"] = "c" * 64
+        return {"answer": "Z"}
+
+    monkeypatch.setattr(analysis, "_ollama", replace)
+    failed = run(direct)
+    trial = failed["trials"][0]
+    assert failed["status"] == "failed" and trial["grade"]["verdict"] == "invalid"
+    assert trial["report"] is None
+    assert client.get("models").json()["profiles"][-1]["status"] == "changed"
+    assert client.post("runs", json=plan).status_code == 409
+    rows.clear()
+    assert client.get("models").json()["profiles"][-1]["status"] == "missing"
+    assert remove(key).json() == {"deleted": True}
+    row["digest"] = profile["digest"]
+    rows.append(row)
+    new = client.post("models/register", json=payload).json()["id"]
+    assert new != key and remove(key).status_code == 404
+    assert client.post("runs", json=direct).status_code == 409
+    assert remove(new).status_code == 200
+    assert (
+        client.request("DELETE", "categories/" + category, json={}).status_code == 200
+    )
+    assert client.get("runs/" + frozen["id"]).json() == frozen

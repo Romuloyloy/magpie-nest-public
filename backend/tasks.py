@@ -117,17 +117,19 @@ def generate(suite, text, model):
     )
 
 
-def execute(suite, trial):
+def execute(suite, trial, profile=None):
     model = trial["model"]
-    if (
-        model != "fake"
-        and registry.MODELS[trial["arm"].removesuffix("-direct")]["tag"] != model
-    ):
+    key = trial["arm"].removesuffix("-direct")
+    if profile:
+        if profile["id"] != key or model != profile["tag"] or key in registry.MODELS:
+            raise ValueError("Unsupported model")
+    elif model != "fake" and registry.MODELS[key]["tag"] != model:
         raise ValueError("Unsupported model")
     result = runner.timed(
         model,
         perf_counter_ns(),
         lambda: generate(suite, trial["incident"]["input"], model),
+        profile,
     )
     if trial["incident"].get("id") == "custom" and result.get("diagnostic"):
         result["diagnostic"].update(preview=None, redacted=True, truncated=False)

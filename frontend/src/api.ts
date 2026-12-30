@@ -72,7 +72,9 @@ export type Profile = {
 	source: string;
 	license: string;
 	experimental: boolean;
-	status: "installed" | "missing" | "unknown" | "fake";
+	registered?: boolean;
+	policy?: string;
+	status: "installed" | "missing" | "unknown" | "fake" | "changed";
 	digest: string | null;
 	runtime: string;
 };
